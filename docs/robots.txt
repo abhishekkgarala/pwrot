@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://abhishekkgarala.github.io/updatePass27/sitemap.xml

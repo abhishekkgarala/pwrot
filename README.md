@@ -1,5 +1,7 @@
 # pwrot — assisted password-rotation agent
 
+**Website:** https://abhishekkgarala.github.io/updatePass27/
+
 `pwrot` reads a CSV of logins, opens each site in a real browser, signs in, walks
 the change-password flow, optionally fetches an OTP or reset link from Gmail,
 sets a new password, verifies the change, and writes the result to a rotated

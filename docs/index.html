@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>pwrot — human-assisted password rotation</title>
+  <meta name="description" content="pwrot is a safety-first, cross-platform CSV password-rotation agent. Playwright login, Gmail OTP and reset links, verification, and optional Chromium password-store sync. For authorized accounts only.">
+  <meta name="theme-color" content="#0b1220">
+  <meta property="og:title" content="pwrot — human-assisted password rotation">
+  <meta property="og:description" content="A local, safety-first password-rotation agent for CSV login lists. No CAPTCHA or MFA bypass. For authorized accounts only.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://abhishekkgarala.github.io/updatePass27/">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/styles.css">
+  <script>
+    (() => {
+      try {
+        const saved = localStorage.getItem("pwrot-theme");
+        if (saved === "light" || saved === "dark") {
+          document.documentElement.dataset.theme = saved;
+        }
+      } catch (_) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="./" aria-label="pwrot home">
+        <span class="brand-mark" aria-hidden="true">pwr</span>
+        <span>pwrot</span>
+      </a>
+      <nav class="site-nav" aria-label="Primary">
+        <a href="#features">Features</a>
+        <a href="#safety">Safety</a>
+        <a href="#quickstart">Quickstart</a>
+        <a href="https://github.com/abhishekkgarala/updatePass27">GitHub</a>
+        <button class="theme-toggle" type="button" data-theme-toggle aria-label="Toggle color theme">
+          <span aria-hidden="true">◐</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero">
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="pulse" aria-hidden="true"></span> Experimental 0.3.0 · MIT</p>
+          <h1>Rotate passwords<br><span class="accent">without losing control.</span></h1>
+          <p class="lede">
+            pwrot is a local, human-assisted password-rotation agent for CSV login lists.
+            It signs in with Playwright, handles Gmail OTP and reset links, verifies the
+            change, and optionally updates Chromium password stores.
+          </p>
+          <div class="cta-row">
+            <a class="button primary" href="#quickstart">Get started</a>
+            <a class="button ghost" href="https://github.com/abhishekkgarala/updatePass27">View on GitHub <span aria-hidden="true">↗</span></a>
+          </div>
+          <ul class="meta-list" aria-label="Project properties">
+            <li>Python 3.10+</li>
+            <li>Windows · macOS · Linux</li>
+            <li>No CAPTCHA/MFA bypass</li>
+          </ul>
+        </div>
+
+        <div class="terminal" aria-label="Example pwrot terminal output">
+          <div class="terminal-bar">
+            <span class="dot red" aria-hidden="true"></span>
+            <span class="dot amber" aria-hidden="true"></span>
+            <span class="dot green" aria-hidden="true"></span>
+            <span class="terminal-title">pwrot — dry run</span>
+          </div>
+          <pre><code><span class="prompt">$</span> pwrot plan --limit 2
+<span class="dim">Mode: dry run | 2 account(s)</span>
+<span class="prompt">&gt;</span> example.com
+  <span class="dim">open https://example.com/login</span>
+  <span class="dim">sign in</span>
+  <span class="dim">dry run: no password changed</span>
+
+<span class="prompt">&gt;</span> shop.example.net
+  <span class="warn">needs human: CAPTCHA challenge</span>
+  <span class="dim">screenshot saved · run continues</span>
+
+<span class="ok">Updated: 0 · Needs human: 1 · Failed: 0</span></code></pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="strip" aria-label="Design principles">
+      <div class="wrap strip-grid">
+        <div><strong>Runs locally</strong><span>No telemetry or cloud service</span></div>
+        <div><strong>Original CSV untouched</strong><span>Writes a rotated copy</span></div>
+        <div><strong>Human at blockers</strong><span>Opt-in pause and resume</span></div>
+        <div><strong>Explicit live mode</strong><span><code>--live</code> required to change anything</span></div>
+      </div>
+    </section>
+
+    <section id="features" class="section">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="kicker">Capabilities</p>
+          <h2>Automation where it helps.<br>Control where it matters.</h2>
+        </div>
+        <div class="card-grid">
+          <article class="card">
+            <div class="icon" aria-hidden="true">01</div>
+            <h3>CSV-driven rotation</h3>
+            <p>Reads <code>url</code>, <code>username</code>, <code>password</code> and optional <code>totp_secret</code>. Unknown columns and the input file are preserved.</p>
+          </article>
+          <article class="card">
+            <div class="icon" aria-hidden="true">02</div>
+            <h3>Real browser flow</h3>
+            <p>Playwright signs in, follows account/security routes, fills the change form, submits, and verifies the result.</p>
+          </article>
+          <article class="card">
+            <div class="icon" aria-hidden="true">03</div>
+            <h3>Gmail OTP &amp; reset links</h3>
+            <p>Read-only IMAP polling for one-time codes, reset links, and confirmation mail. Off-site reset links are rejected.</p>
+          </article>
+          <article class="card">
+            <div class="icon" aria-hidden="true">04</div>
+            <h3>Deterministic first</h3>
+            <p>Field names, autocomplete hints, button text, and page structure drive the flow. A local Ollama model is optional and capped.</p>
+          </article>
+          <article class="card">
+            <div class="icon" aria-hidden="true">05</div>
+            <h3>Learns the route</h3>
+            <p>When a human clears a blocker, pwrot records a secret-free navigation hint and reuses the allowlisted page next time.</p>
+          </article>
+          <article class="card">
+            <div class="icon" aria-hidden="true">06</div>
+            <h3>Optional browser sync</h3>
+            <p>Writes rotated passwords into Chromium-family stores on Windows, macOS, and Linux. Disabled by default; backs up and verifies writes.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="safety" class="section safety-section">
+      <div class="wrap safety-grid">
+        <div>
+          <p class="kicker">Safety model</p>
+          <h2>Built for accounts<br>you are allowed to manage.</h2>
+          <p class="lede">
+            pwrot is not a credential harvester and does not defeat security controls.
+            It stops when a human is required, keeps credentials on the account's own site,
+            and treats reports, screenshots, and rotated CSVs as sensitive files.
+          </p>
+          <ul class="check-list">
+            <li>Dry run by default; <code>--live</code> is explicit.</li>
+            <li>No CAPTCHA, SMS, TOTP, or OS reauthentication bypass.</li>
+            <li>Off-site login, reset, and forgot-password links stop the row.</li>
+            <li>JSON reports are masked unless <code>--include-passwords</code> is used.</li>
+            <li>Remote LLM endpoints require explicit opt-in.</li>
+          </ul>
+        </div>
+        <aside class="notice">
+          <p class="notice-title">Use it responsibly</p>
+          <p>Only automate accounts you own or are explicitly authorized to manage. Automated password changes may violate a site's terms and can trigger lockouts.</p>
+          <p class="notice-small">Start with <code>pwrot plan</code> and a single row before scaling up.</p>
+          <a href="https://github.com/abhishekkgarala/updatePass27/blob/main/SECURITY.md">Read the security policy <span aria-hidden="true">→</span></a>
+        </aside>
+      </div>
+    </section>
+
+    <section id="quickstart" class="section">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="kicker">Quickstart</p>
+          <h2>From clone to dry run<br>in a few commands.</h2>
+        </div>
+        <div class="quickstart-grid">
+          <div class="steps">
+            <ol>
+              <li><span>1</span><div><strong>Clone and install</strong><p>Use a virtual environment and install the package plus Chromium.</p></div></li>
+              <li><span>2</span><div><strong>Create configuration</strong><p>Add <code>config.yaml</code> and <code>.env</code> locally. Both are gitignored.</p></div></li>
+              <li><span>3</span><div><strong>Preview the plan</strong><p><code>pwrot plan</code> performs a dry run and reads no secrets beyond the CSV.</p></div></li>
+              <li><span>4</span><div><strong>Rotate one row</strong><p><code>pwrot run --live --limit 1</code>, then inspect the report and screenshots.</p></div></li>
+            </ol>
+          </div>
+          <div class="code-stack">
+            <div class="code-block">
+              <div class="code-head"><span>Install</span><button type="button" data-copy>Copy</button></div>
+              <pre><code>git clone https://github.com/abhishekkgarala/updatePass27.git
+cd updatePass27
+python -m venv .venv
+source .venv/bin/activate
+pip install -e .
+playwright install chromium</code></pre>
+            </div>
+            <div class="code-block">
+              <div class="code-head"><span>Preview</span><button type="button" data-copy>Copy</button></div>
+              <pre><code>pwrot doctor
+pwrot plan --limit 3
+pwrot run --live --limit 1</code></pre>
+            </div>
+            <p class="code-note">Windows activation: <code>.\.venv\Scripts\Activate.ps1</code></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section flow-section">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="kicker">How it works</p>
+          <h2>A bounded, observable flow.</h2>
+        </div>
+        <div class="flow" aria-label="pwrot process flow">
+          <div class="flow-node"><span>01</span><strong>Read CSV</strong><small>original untouched</small></div>
+          <div class="flow-arrow" aria-hidden="true">→</div>
+          <div class="flow-node"><span>02</span><strong>Sign in</strong><small>same-site only</small></div>
+          <div class="flow-arrow" aria-hidden="true">→</div>
+          <div class="flow-node"><span>03</span><strong>Find change page</strong><small>learned · search · crawl</small></div>
+          <div class="flow-arrow" aria-hidden="true">→</div>
+          <div class="flow-node"><span>04</span><strong>Change &amp; verify</strong><small>OTP / reset link</small></div>
+          <div class="flow-arrow" aria-hidden="true">→</div>
+          <div class="flow-node"><span>05</span><strong>Report</strong><small>masked by default</small></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section faq-section">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="kicker">FAQ</p>
+          <h2>Common questions.</h2>
+        </div>
+        <div class="faq">
+          <details>
+            <summary>Does pwrot bypass CAPTCHAs or MFA?</summary>
+            <p>No. CAPTCHA, SMS, unknown TOTP, and OS prompts stop the row. With <code>--assist</code>, the browser stays open so you can clear only that blocker; pwrot still owns the new password.</p>
+          </details>
+          <details>
+            <summary>Is it fully unattended?</summary>
+            <p>Unattended is the default. <code>--assist</code> is opt-in and requires an interactive terminal. It pauses at blockers, not after successful rows.</p>
+          </details>
+          <details>
+            <summary>Which browsers can it sync?</summary>
+            <p>Chrome, Edge, Brave, Chromium, Vivaldi, and Opera on Windows, macOS, and Linux. Sync is disabled in the public example configuration and requires the browser to be closed.</p>
+          </details>
+          <details>
+            <summary>Where does data go?</summary>
+            <p>pwrot runs locally. Gmail access is read-only, search queries contain only the domain, and non-loopback LLM endpoints are refused unless explicitly allowed. There is no telemetry.</p>
+          </details>
+          <details>
+            <summary>Can I contribute?</summary>
+            <p>Yes. Fork the repository, create a branch, and open a pull request against <code>main</code>. Pull requests require CI and maintainer review. Direct pushes to <code>main</code> are blocked.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <section class="cta-band">
+      <div class="wrap cta-band-inner">
+        <div>
+          <p class="kicker">Open source · MIT</p>
+          <h2>Inspect the code before you trust it.</h2>
+        </div>
+        <div class="cta-row">
+          <a class="button primary" href="https://github.com/abhishekkgarala/updatePass27">View repository</a>
+          <a class="button ghost" href="https://github.com/abhishekkgarala/updatePass27/blob/main/SECURITY.md">Security policy</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <div>
+        <strong>pwrot</strong>
+        <p>Human-assisted password rotation for authorized accounts.</p>
+      </div>
+      <nav aria-label="Footer">
+        <a href="https://github.com/abhishekkgarala/updatePass27">GitHub</a>
+        <a href="https://github.com/abhishekkgarala/updatePass27/blob/main/CONTRIBUTING.md">Contributing</a>
+        <a href="https://github.com/abhishekkgarala/updatePass27/blob/main/SECURITY.md">Security</a>
+        <a href="https://github.com/abhishekkgarala/updatePass27/blob/main/LICENSE">MIT License</a>
+      </nav>
+      <p class="copyright">© <span data-year>2026</span> pwrot contributors</p>
+    </div>
+  </footer>
+
+  <script src="assets/app.js" defer></script>
+</body>
+</html>

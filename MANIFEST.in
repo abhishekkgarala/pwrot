@@ -9,3 +9,4 @@ include setup.ps1
 include .gitignore
 recursive-include tests *.py
 recursive-include .github *.yml
+recursive-include docs *
