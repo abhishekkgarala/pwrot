@@ -1,118 +1,216 @@
-# pwrot — assisted password-rotation agent
+# pwrot — rotate old passwords safely
 
 [![PyPI](https://img.shields.io/pypi/v/pwrot.svg)](https://pypi.org/project/pwrot/)
-[![CI](https://github.com/abhishekkgarala/pwrot/actions/workflows/ci.yml/badge.svg)](https://github.com/abhishekkgarala/pwrot/actions/workflows/ci.yml)
+[![CI](https://img.shields.io/github/actions/workflow/status/abhishekkgarala/pwrot/ci.yml?branch=main)](https://github.com/abhishekkgarala/pwrot/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**Website:** https://abhishekkgarala.github.io/pwrot/
+**Website:** https://abhishekkgarala.github.io/pwrot/  
 **PyPI:** https://pypi.org/project/pwrot/
 
-`pwrot` reads a CSV of logins, opens each site in a real browser, signs in, walks
-the change-password flow, optionally fetches an OTP or reset link from Gmail,
-sets a new password, verifies the change, and writes the result to a rotated
-CSV.
+pwrot takes a CSV of logins, opens each site in a real browser, signs in, changes
+the password, and verifies the new password by signing in again in a clean
+browser profile. The original CSV is never modified; a rotated copy is written
+instead.
 
-It is intended for **accounts you own or are explicitly authorized to manage**.
-The default is a dry run; `--live` is required to change anything.
+Use it only on accounts you own or are explicitly authorized to manage.
 
-```
-CSV ──► agent ──► Playwright browser ──► site
-          │             ▲
-          │             └── Gmail IMAP (optional: OTP / reset link / confirmation)
-          ▼
-   <name>-rotated.csv + run.json + audit.jsonl + screenshots/
-```
+> **Guided-flow status:** the zero-argument `pwrot` wizard, re-login verification
+> by default, and browser auto-detection are on `main` and will ship in the next
+> release. On the currently published `0.3.2`, use the source install below to
+> try this flow now.
 
-The deterministic heuristics use field names, autocomplete hints, button text,
-and page structure. An optional local Ollama model can choose which visible
-element matches a goal. CAPTCHAs, SMS codes, OS prompts, and missing TOTP seeds
-are **not** bypassed: the row is marked `needs human`, a screenshot is saved, and
-the run continues.
+## Safety first
 
-## Read this first (safety)
-
-- **`--live` is required to change anything.** Without it, `run` is a dry run
-  that only reads the CSV. `plan` is always a dry run.
-- **The rotated CSV contains plaintext passwords.** JSON reports are masked by
-  default; `--include-passwords` stores plaintext old/new passwords in the
-  report and should be used only in a private location.
-- **Screenshots may contain account data, email addresses, or OTPs.** Keep
-  `output/` private and delete it when no longer needed.
-- **Only use this on accounts you own.** Automated password changes may violate
-  a site's terms and can trigger a lockout. Test with a throwaway account first.
-- **The agent does not solve CAPTCHAs or bypass MFA.** Those rows are reported
-  for manual completion, or paused in `--assist` mode.
-- Banks, payment providers, government sites, the inbox account used for OTPs,
-  and password-manager logins are skipped by default.
-- Start with a small `--limit` until you trust the heuristics on your sites.
+- `--live` is required to change anything. Without it, pwrot performs a dry run.
+- CAPTCHA, SMS, OTP, and OS prompts are never bypassed. Those rows become
+  `needs human`.
+- pwrot does not enter credentials on a different site. Off-site login, reset,
+  and forgot-password links stop the row.
+- JSON reports are masked by default.
+- Rotated CSVs, unmasked reports, screenshots, and recovery files contain
+  secrets. Keep them private.
+- Banks, payment providers, government sites, and the OTP inbox account are
+  skipped by default.
+- Test one account before running a whole file.
 
 ## Requirements
 
-- Python 3.10+
 - Windows 10/11, macOS, or Linux
-- Chrome, Edge, Brave, or Playwright's bundled Chromium
-- Optional: [Ollama](https://ollama.com) for the unfamiliar-page fallback
-- Optional: a Gmail account with 2-Step Verification and an App Password
-  (needed for sites that send OTPs or reset links)
+- [pipx](https://pipx.pypa.io/)
+- Chrome, Edge, Brave, or Chromium
+- Optional: Gmail App Password for sites that send OTP or reset links
+- Optional: local Ollama for the unfamiliar-page fallback
+
+pwrot auto-detects the installed browser. No Python environment or YAML file is
+needed for normal use.
 
 ## Install
-
-Install with `pipx`:
 
 ```bash
 pipx install pwrot
 ```
 
-Then run `pwrot` from any directory.
-
-pwrot auto-detects Chrome, Edge, Brave, or Chromium. Install one of those first if
-none is available. No YAML or Python environment setup is required.
-
-### Install from source
-
-Use this for development or to run the latest `main`:
+Then run:
 
 ```bash
-git clone https://github.com/abhishekkgarala/pwrot.git
-cd pwrot
-python -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\Activate.ps1
-python -m pip install -U pip
-pip install -e ".[dev]"
-playwright install chromium
+pwrot
 ```
 
-Or run `./setup.ps1` on Windows from a source checkout. Create `config.yaml`
-and `.env` manually as described below.
+## Quick start
 
-## Configure
+### Guided mode
 
-Create `config.yaml` and `.env` in the project directory. Do not commit either
-file. Add secrets to `.env`, for example:
+```bash
+pwrot
+```
+
+pwrot finds likely password CSVs, shows how many accounts it found, explains the
+safety settings, and asks you to type `ROTATE` before changing all accounts.
+
+```text
+Accounts:       9
+Output CSV:     C:\Users\you\Downloads\Brave Passwords-rotated.csv
+Report:         C:\Users\you\pwrot\output\run.json
+Re-login check: on
+Browser sync:   off
+
+Type ROTATE to change all 9 passwords, or press Enter to cancel:
+```
+
+### Direct dry run
+
+```bash
+pwrot run --csv "C:/Users/you/Downloads/Passwords.csv"
+```
+
+### Direct live run
+
+```bash
+pwrot run --live --csv "C:/Users/you/Downloads/Passwords.csv"
+```
+
+### Start with one account
+
+```bash
+pwrot run --live --csv "C:/Users/you/Downloads/Passwords.csv" --limit 1
+```
+
+Or target a specific domain:
+
+```bash
+pwrot run --live --csv "C:/Users/you/Downloads/Passwords.csv" --site example.com --limit 1
+```
+
+## What happens during a run
+
+1. pwrot reads a CSV and skips rows blocked by safety rules.
+2. It opens a real browser, signs in, and finds the change-password page.
+3. It generates, fills, submits, and confirms the new password.
+4. It opens a temporary clean browser profile and signs in with the new password.
+5. Only after that verification does it write the new password to the rotated CSV.
+6. If verification fails, the row becomes `needs human`, and the CSV and browser
+   store are left untouched.
+
+If a site accepted the change but re-login verification could not complete, the
+new password is preserved in:
+
+```text
+relogin-recovery.json
+```
+
+next to the report. Use it to sign in manually or reset the account, then move it
+to your password manager and delete it.
+
+## Output files
+
+| File | Purpose |
+|---|---|
+| `<input>-rotated.csv` | Original columns plus new passwords. Treat as a secret. |
+| `output/run.json` | Per-row status and reasons. Passwords masked by default. |
+| `output/audit.jsonl` | Secrets-free action trail. |
+| `output/relogin-recovery.json` | Only created when post-change re-login fails. |
+| `output/screenshots/` | Screenshots for rows that need a human or fail. |
+
+The input CSV is never modified.
+
+## CSV format
+
+Required columns:
+
+```csv
+url,password
+https://example.com/login,old-password
+```
+
+Recommended:
+
+```csv
+url,username,password
+https://example.com/login,me@example.com,old-password
+```
+
+Optional columns include `totp_secret` and notes. Header aliases such as
+`website`, `email`, `pass`, `otp`, and `2fa` are accepted. Unknown columns are
+preserved.
+
+## Gmail OTP and reset links
+
+Gmail is optional. If a site sends an OTP or reset link, configure a Google App
+Password in `.env`:
 
 ```env
-GMAIL_APP_PASSWORD=
+GMAIL_APP_PASSWORD=your-app-password
 ```
 
-`config.yaml` is optional when a CSV is passed on the command line:
-`pwrot run --live --csv PATH` uses the safe built-in defaults.
+Then enable Gmail in the advanced config:
 
-Then put the settings below in `config.yaml`. A minimal setup:
+```yaml
+gmail:
+  enabled: true
+  address: "you@example.com"
+  app_password_env: GMAIL_APP_PASSWORD
+  folder: "INBOX"
+```
+
+The mailbox is opened read-only. If Gmail is not configured, OTP rows are marked
+`needs human`; other rows still run.
+
+## Human-assisted blockers
+
+For CAPTCHA, SMS, or an unusual page:
+
+```bash
+pwrot run --live --assist --csv "C:/Users/you/Downloads/Passwords.csv"
+```
+
+When a row is blocked, the browser stays open:
+
+- Solve only the blocker.
+- Do not type or save the new password yourself; pwrot still fills and verifies it.
+- Press **Enter** to continue, or type `s` to skip.
+
+`--assist` requires a real terminal.
+
+## Advanced configuration
+
+YAML is optional. Use it only when you need to change defaults.
+
+Create `config.yaml` next to where you run `pwrot`:
 
 ```yaml
 csv:
   path: "C:/Users/you/Downloads/Passwords.csv"
-  output: null               # null = <name>-rotated.csv next to the input
+  output: null
 
 rotation:
   new_password:
     length: 24
     symbols: true
   delay_between_sites_seconds: 5
-  max_sites_per_run: 0       # 0 = every row
+  max_sites_per_run: 0
 
 safety:
-  only_domains: []           # if set, ONLY these domains are touched
+  only_domains: []
   skip_domains:
     - "*bank*"
     - "*.gov"
@@ -126,7 +224,7 @@ gmail:
   folder: "INBOX"
 
 llm:
-  enabled: false             # safe deterministic default
+  enabled: false
   base_url: "http://localhost:11434/v1"
   model: "qwen3.5:4b"
   include_page_text: false
@@ -134,18 +232,17 @@ llm:
 
 browser:
   headless: false
-  slow_mo_ms: 50
   timeout_ms: 30000
   profile_dir: ".browser-profile"
-  channel: chrome            # chrome | msedge | null (bundled chromium)
+  channel: null            # auto-detect; or chrome | msedge | brave | chromium
 
 verification:
-  relogin: true              # verify by logging in with the new password
-  headless: true             # verification uses a separate clean profile
+  relogin: true            # clean-session re-login verification
+  headless: true
   timeout_seconds: 90
 
 passwords:
-  sync: false                # opt in to writing the browser password store
+  sync: false              # opt in to writing the browser password store
   browser: auto
   user_data_dir: null
   profile: "Default"
@@ -157,336 +254,107 @@ logging:
   audit_path: "output/audit.jsonl"
 ```
 
-### CSV input
+`config.yaml` and `.env` are gitignored.
 
-Required columns: `url`, `password`. A `username` (or `email`) column is used to
-sign in; a `totp_secret` column is optional. Unknown columns are preserved.
+### Browser password-store sync
 
-```csv
-name,url,username,password,note
-Example,https://www.example.com/login,me@example.com,old-secret,hello
+This is advanced and opt-in. Close the target browser completely first.
+
+```bash
+pwrot sync-passwords --list
+pwrot sync-passwords --report output/run.json
+pwrot sync-passwords --browser chrome --csv "C:/path/Chrome Passwords.csv" --dry-run
 ```
 
-Header aliases are accepted (`origin`/`website` for `url`, `email`/`login` for
-`username`, `pass` for `password`, `otp`/`2fa` for `totp_secret`).
-
-The input CSV is never modified. New passwords are written to
-`<name>-rotated.csv` or an explicit output path.
-
-### Gmail
-
-1. Enable 2-Step Verification on the Google account.
-2. Google Account → Security → App passwords → create one for "Mail".
-3. Put it in `.env` as `GMAIL_APP_PASSWORD=...` and set `gmail.address`.
-
-The client opens the mailbox **read-only**, so it never marks mail as read. If
-OTP mail is filtered into another tab, set `gmail.folder: "[Gmail]/All Mail"`.
-
-If Gmail is disabled or unreachable, sites that require an OTP are reported as
-`needs human`; everything else still runs.
+Matching is by host and username. The store is backed up and the write is
+verified. Recent Chrome/Brave on Windows use app-bound `v20` encryption; pwrot
+writes legacy `v10` entries that the browser still reads but are not app-bound.
+Prefer report-based sync over bulk CSV sync.
 
 ### Local model fallback
 
-```powershell
+The deterministic heuristics run first. Ollama is optional and only chooses an
+element when the page is unfamiliar:
+
+```bash
 ollama pull qwen3.5:4b
 ollama serve
 ```
 
-The fallback only chooses which visible element matches a goal. It never types
-or invents passwords, and it is capped by `llm.max_calls_per_site`.
+Form values never enter prompts. Remote LLM endpoints are blocked unless
+explicitly allowed. Page text is excluded by default.
 
-Privacy controls:
+### Other commands
 
-- Form values are never included in prompts.
-- Sensitive controls (passwords, OTP, code, token, recovery, payment, PIN) are
-  redacted.
-- Visible text, ARIA labels, titles, and placeholders are sanitized for URLs,
-  email addresses, UUIDs, long tokens, and numeric identifiers.
-- Page text is excluded unless `llm.include_page_text: true`; when enabled it
-  passes through the same sanitizer.
-- Only `localhost`, loopback IP literals, and IPv6 `::1` are treated as local.
-  Other endpoints are refused unless `llm.allow_remote: true`.
-
-Keep the model local unless you have reviewed what data leaves the machine.
-
-### Browser
-
-The default launches a dedicated profile in `.browser-profile/`, so sessions
-persist between runs. pwrot auto-detects Chrome, Edge, Brave, and Chromium; set
-`browser.channel` or `browser.executable_path` only to force a specific browser.
-To reuse a Chrome you already started:
-
-```powershell
-chrome.exe --remote-debugging-port=9222 --user-data-dir="C:\chrome-pwrot"
-```
-
-Then set `browser.attach_url: "http://127.0.0.1:9222"`.
-
-Keep `headless: false`: CAPTCHA and OS prompts need a visible window.
-
-### Re-login verification
-
-Re-login verification is enabled by default. Set
-`verification.relogin: false` to disable it.
-
-- pwrot launches a separate browser profile in a temporary directory, with no
-  cookies or existing session.
-- It navigates to the original URL and performs one sign-in attempt with the new
-  password.
-- Only after a successful sign-in does it write the rotated CSV or update the
-  browser password store.
-- A failed, blocked, OTP-gated, or inconclusive re-login marks the row
-  `needs human` and leaves the CSV and password store untouched.
-- If the site accepted the change but re-login could not be completed, the new
-  password is preserved in `relogin-recovery.json` next to the report so you do
-  not get locked out. That file is sensitive; move it to a password manager and
-  delete it.
-- The temporary profile is deleted afterwards.
-
-Verification runs headless by default via `verification.headless: true`. It does
-not bypass CAPTCHA or MFA and does not retry repeatedly, reducing lockout risk.
-
-### Browser password manager sync
-
-`pwrot` can write rotated passwords into a Chromium-family browser's built-in
-password manager: Chrome, Edge, Brave, Chromium, Vivaldi, and Opera, on Windows,
-macOS, and Linux.
-
-- Set `passwords.sync: true` only after reading the security notes.
-- Leave `passwords.user_data_dir: null` to auto-detect the profile folder.
-- **Close the browser completely** before a live run. Chromium locks and caches
-  `Login Data`; a running browser can overwrite the change.
-- If the browser is open, the rotation still succeeds and the run prints a
-  reminder; sync later with `sync-passwords`.
-
-```powershell
-# show every detected store and its profiles
-pwrot sync-passwords --list
-
-# after a live run, sync rows marked "updated" in an unmasked report
-pwrot sync-passwords --report output/run.json
-
-# target a specific browser and CSV
-pwrot sync-passwords --browser chrome --csv "C:/Users/you/Downloads/Chrome Passwords.csv"
-
-# preview the matches without writing
-pwrot sync-passwords --browser brave --csv "..." --dry-run
-
-# wait until the browser is closed, then sync
-pwrot sync-passwords --browser edge --csv "..." --wait
-```
-
-The sync matches a saved login by **host + username**, writes the new password
-into `Login Data`, backs the database up first, and verifies the write by
-decrypting it. Restart the browser afterwards.
-
-How the password is encrypted depends on the OS:
-
-| OS | Format | Key source |
-|---|---|---|
-| Windows | `v10`, AES-256-GCM | DPAPI-protected `os_crypt.encrypted_key` in `Local State` |
-| macOS | `v10`, AES-128-CBC | "Safe Storage" password from the login Keychain (PBKDF2-SHA1, 1003 iterations) |
-| Linux | `v10`, AES-128-CBC | Secret Service via `secret-tool`, or the `peanuts` fallback (PBKDF2-SHA1, 1 iteration) |
-
-Trade-off: recent Chrome/Brave on Windows store new passwords with app-bound
-encryption (`v20`). Only the browser itself can create `v20` entries, so the
-sync writes legacy `v10` entries. The browser still reads them, but they are not
-app-bound. Prefer `--report` (only rows that were just rotated) over `--csv`
-(which rewrites every matching row).
-
-The password-manager **UI** can be locked behind Windows Hello or a similar
-reauthentication gate. The sync does not try to bypass that UI; it updates the
-encrypted store directly.
-
-## Use it
-
-### Simplest: guided mode
-
-```powershell
-pwrot
-```
-
-The guided flow finds likely password CSVs, shows the account count, explains
-the safety settings, and asks you to type `ROTATE` before changing all accounts.
-No YAML is required.
-
-### Direct commands
-
-With no `config.yaml`, pass the CSV directly:
-
-```powershell
-# dry run using built-in defaults; re-login verification is enabled
-pwrot run --csv "C:/Users/you/Downloads/Passwords.csv"
-
-# make changes
-pwrot run --live --csv "C:/Users/you/Downloads/Passwords.csv"
-```
-
-Built-in defaults use a visible Chrome browser, keep browser-store sync off,
-enable re-login verification, and write `output/run.json` plus
-`<name>-rotated.csv`. Start with one row when possible:
-
-```powershell
-pwrot run --live --csv "C:/Users/you/Downloads/Passwords.csv" --limit 1
-```
-
-When a `config.yaml` is present, the same commands use it automatically:
-
-```powershell
-# validate config, CSV, browser, model, Gmail, and detected password stores
+```bash
+pwrot run --help
+pwrot plan --help
 pwrot doctor
-
-# inspect what would happen without changing anything
-pwrot plan --limit 3
-
-# make a small live run first
-pwrot run --live --limit 1
+pwrot sync-passwords --help
 ```
 
-Useful flags: `--csv PATH`, `--out PATH`, `--site DOMAIN` (repeatable),
-`--limit N`, `--mask`, `--include-passwords`, `-c other-config.yaml`.
+Useful advanced flags:
 
-### Human-assisted mode
+- `--csv PATH` — input file
+- `--out PATH` — output file
+- `--site DOMAIN` — process a domain
+- `--limit N` — limit rows
+- `--assist` — pause at blockers
+- `--include-passwords` — plaintext JSON report, sensitive
+- `-c config.yaml` — advanced config
 
-The default run is unattended. Add `--assist` when a site needs a CAPTCHA, an
-SMS code, or an unusual page:
+## Troubleshooting
 
-```powershell
-pwrot run --live --assist --site example.com
+### “Config not found”
+
+Pass a CSV directly:
+
+```bash
+pwrot run --live --csv "C:/path/passwords.csv"
 ```
 
-When a row hits a blocker, pwrot keeps the browser open at that page and waits
-in the console:
+### No browser found
 
-- Solve only the blocker (CAPTCHA, SMS/email code, or navigate to the right page).
-- **Do not type or save the new password yourself.** pwrot still generates,
-  fills, submits and verifies it.
-- Press **Enter** when ready, or type `s` to skip the row.
+Install Chrome, Edge, Brave, or Chromium. pwrot auto-detects all four.
 
-Each assist is recorded in `sites/assist-recipes.json` (URLs and control
-descriptions only, never passwords or codes). On later runs pwrot logs the
-saved tip and tries the recorded page before its own guesses.
+### “Needs human”
 
-`--assist` must run in a normal terminal, not detached or redirected. Set
-`assist.enabled: true` in `config.yaml` to make it the default.
+The site requires CAPTCHA, MFA, an OTP, or an unusual flow. Re-run that row with
+`--assist`, or complete it manually. Never bypass MFA.
 
-### Finding the change-password page automatically
+### Password changed but CSV was not updated
 
-Before a row becomes `needs human`, pwrot tries to discover the right page:
+Re-login verification failed. Check `relogin-recovery.json` next to the report.
+The site may already have the new password.
 
-1. A page learned in `--assist` mode (`sites/assist-recipes.json`).
-2. A keyless web search (`websearch:` in `config.yaml`). It tries Bing's RSS
-   endpoint first, then DuckDuckGo.
-3. The built-in URL guesses (`/settings/security`, `/change-password`, ...).
-4. The site's own navigation (`discovery.crawl_site`). It follows same-site
-   links whose text or URL mentions account, security, settings or password,
-   up to `max_pages`. Logout, delete, deactivate and unsubscribe links are
-   always excluded.
+### Reports are masked
 
-Search engines block bots unpredictably, so the search step is best-effort and
-may return nothing. That is harmless: the site crawl and built-in guesses still
-run. Off-site results are never used to enter credentials. They are opened
-read-only only when `websearch.allow_external_navigation: true`; the setting
-defaults to `false` when omitted.
+This is intentional. Do not enable `--include-passwords` unless you are in a
+private environment.
 
-Email reset links and “Sign in” links are followed only when they resolve to the
-account’s own domain or a parent/subdomain covered by the same-site rule. An
-off-site reset or login link stops the row at `needs human` instead of sending
-credentials elsewhere.
+## Privacy
 
-A URL that works is saved to `sites/assist-recipes.json`. Persisted navigation
-keeps the site origin and only allowlisted account/security path segments such
-as `/account/security`. Query strings, fragments, userinfo, encoded emails,
-UUIDs, opaque tokens, and any unknown path segment reduce the saved hint to a
-safe prefix or the origin.
-
-## Output
-
-- **`<name>-rotated.csv`** — the original headers plus new passwords. The input
-  CSV is never modified. Treat this file as a secret.
-- **`output/run.json`** — one record per row: status, reason, verification, and
-  screenshot path. Passwords are masked unless `--include-passwords` is used.
-- **`output/audit.jsonl`** — secrets-free action log.
-- **`output/screenshots/`** — captures for rows that need a human or failed.
-  Treat these as sensitive.
-
-Statuses: `updated`, `needs human`, `failed`, `skipped`, `dry run`.
-
-A row is marked `updated` only when the site shows a success message or a
-confirmation email arrives. Re-login verification is on by default: pwrot also
-signs in again with the new password in a clean profile. Only then is the
-password written to the rotated CSV; unverified changes are reported as
-`needs human`.
-
-Exit codes: `0` all rows handled, `1` config/CSV/precondition error, `2` at least
-one row needs a human or failed, `130` interrupted.
-
-## How it works
-
-1. Open the CSV `url`.
-2. If a login form is present, fill the username/email and old password, submit,
-   and detect a failed sign-in.
-3. Find a change-password entry point (learned page, search result, same-site
-   account/security link, or common URL) and open the form.
-4. Fill old/new/confirm fields, submit, and answer an email OTP, TOTP code or
-   emailed reset link when required.
-5. Confirm success on the page or in the inbox, then record the new password.
-6. Skip CAPTCHA/SMS/unknown-TOTP rows with a screenshot and continue. With
-   `--assist`, keep the page open and wait for a human instead.
-
-## Limitations / troubleshooting
-
-- **Unfamiliar pages:** the deterministic pass may miss a custom widget; the
-  local model gets one chance per step. If it still cannot proceed, the row is
-  reported instead of guessed at.
-- **CAPTCHA / device approval / security questions:** completed manually. With
-  `--assist` pwrot pauses on the page; otherwise it marks the row `needs human`.
-- **Wrong password in the CSV:** the row is reported as `needs human`; fix the
-  CSV and re-run that site.
-- **Search engines are unreliable:** DuckDuckGo/Google may show bot checks and
-  Bing may return generic results. This does not block the site crawl or the
-  built-in guesses.
-- **Some sites cannot be automated:** tenant portals and app-only settings may
-  still require manual work.
-
-## Project layout
-
-```
-src/pwrot/
-  cli.py          command line: run | plan | doctor | sync-passwords
-  config.py       config.yaml loader
-  csv_store.py    CSV read/write and header aliases
-  models.py       Credential / AccountResult / Status
-  dom.py          Playwright page wrapper + element snapshot + recorder
-  heuristics.py   login, password, OTP, CAPTCHA and success detection
-  llm.py          OpenAI-compatible client with prompt redaction
-  agent.py        per-account state machine and safety rules
-  recipes.py      secret-free per-site hints learned in --assist mode
-  websearch.py    keyless search clients (Bing RSS, DuckDuckGo) + ranking
-  discover.py     same-site account/security link discovery
-  mail.py         Gmail OTP / reset-link / confirmation polling
-  gmail_imap.py   read-only IMAP + extraction helpers
-  browser.py      Playwright launch or CDP attach
-  browser_store.py Chromium Login Data sync for every browser/OS
-  brave.py        compatibility shim; defaults to Brave
-  security.py     password generation, masking, redaction
-  totp.py         TOTP generation
-  report.py       JSON summary
-  audit.py        append-only JSONL trail
-```
+- No telemetry.
+- No cloud service.
+- Gmail is read-only.
+- Search queries contain only the domain.
+- Remote LLM endpoints are refused by default.
+- Recipient files and reports stay on your machine.
 
 ## Development
 
-```powershell
+```bash
+git clone https://github.com/abhishekkgarala/pwrot.git
+cd pwrot
+python -m venv .venv
+source .venv/bin/activate
 pip install -e ".[dev]"
 ruff check src tests
 python -m unittest discover -s tests
 python -m build
 ```
 
-See `CONTRIBUTING.md` and `SECURITY.md`. Never use a real account while
-developing, and never include real credentials in a test or bug report.
-Release steps and PyPI trusted publishing are documented in `RELEASING.md`.
+See `CONTRIBUTING.md`, `SECURITY.md`, and `RELEASING.md`.
 
 ## License
 
