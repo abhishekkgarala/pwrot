@@ -3,14 +3,11 @@
   const toggle = document.querySelector("[data-theme-toggle]");
   const themeMeta = document.querySelector('meta[name="theme-color"]');
 
-  const systemDark = () =>
-    window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-
   const currentTheme = () => {
     if (root.dataset.theme === "light" || root.dataset.theme === "dark") {
       return root.dataset.theme;
     }
-    return systemDark() ? "dark" : "light";
+    return "dark";
   };
 
   const syncThemeMeta = () => {

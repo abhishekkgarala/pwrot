@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -18,8 +18,12 @@
         const saved = localStorage.getItem("pwrot-theme");
         if (saved === "light" || saved === "dark") {
           document.documentElement.dataset.theme = saved;
+        } else {
+          document.documentElement.dataset.theme = "dark";
         }
-      } catch (_) {}
+      } catch (_) {
+        document.documentElement.dataset.theme = "dark";
+      }
     })();
   </script>
 </head>
