@@ -102,7 +102,7 @@ class TestBraveSync(unittest.TestCase):
         self.assertEqual(origin, "https://app.example.com/signup")
         self.assertEqual(username, "me@example.com")
         self.assertTrue(blob.startswith(b"v10"))
-        self.assertEqual(brave.decode_v10(self.key, blob), NEW_VALUE)
+        self.assertEqual(brave.decode_password(self.key, blob), NEW_VALUE)
         self.assertGreater(modified, 0)
         self.assertEqual(last_used, 0)
 
