@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.3.2 — 2026-12-05
+
+### Added
+
+- PyPI Trusted Publishing via GitHub Actions OIDC. Future releases publish
+  without a stored PyPI API token.
+- `RELEASING.md` with the trusted-publisher setup and release workflow.
+
+### Changed
+
+- Release automation now runs lint, tests, builds, and `twine check` before
+  uploading to PyPI.
+- No runtime behavior changed from 0.3.1.
+
 ## 0.3.1 — 2026-12-05
 
 ### Changed
