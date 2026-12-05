@@ -5,6 +5,94 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+_DEFAULT_SKIP_DOMAINS = [
+    "*bank*",
+    "*paypal*",
+    "*stripe*",
+    "*coinbase*",
+    "*binance*",
+    "*.gov",
+    "*aws.amazon.com*",
+    "*azure*",
+    "*appleid*",
+    "*icloud*",
+    "*okta*",
+    "*workday*",
+    "*accounts.google.com*",
+]
+
+
+def default_config_data() -> dict[str, Any]:
+    """Built-in settings used when no config.yaml is present."""
+    return {
+        "csv": {"path": "", "output": None},
+        "rotation": {
+            "new_password": {"length": 24, "symbols": True},
+            "delay_between_sites_seconds": 5,
+            "max_sites_per_run": 0,
+        },
+        "safety": {
+            "only_domains": [],
+            "skip_domains": list(_DEFAULT_SKIP_DOMAINS),
+            "skip_email_account": True,
+            "skip_password_manager": True,
+        },
+        "gmail": {
+            "enabled": False,
+            "address": "",
+            "app_password_env": "GMAIL_APP_PASSWORD",
+            "folder": "INBOX",
+            "lookback_seconds": 300,
+            "confirm_timeout_seconds": 45,
+        },
+        "llm": {
+            "enabled": False,
+            "provider": "ollama",
+            "base_url": "http://localhost:11434/v1",
+            "model": "qwen3.5:4b",
+            "api_key_env": "",
+            "timeout_seconds": 120,
+            "max_calls_per_site": 8,
+            "include_page_text": False,
+            "allow_remote": False,
+        },
+        "browser": {
+            "headless": False,
+            "slow_mo_ms": 50,
+            "timeout_ms": 30000,
+            "profile_dir": ".browser-profile",
+            "channel": "chrome",
+        },
+        "verification": {
+            "relogin": True,
+            "headless": True,
+            "timeout_seconds": 90,
+        },
+        "assist": {"enabled": False, "recipes_path": "sites/assist-recipes.json"},
+        "websearch": {
+            "enabled": True,
+            "provider": "auto",
+            "max_results": 8,
+            "max_pages_to_try": 3,
+            "timeout_seconds": 10,
+            "navigation_timeout_ms": 25000,
+            "allow_external_navigation": False,
+        },
+        "discovery": {
+            "crawl_site": True,
+            "max_pages": 4,
+            "navigation_timeout_ms": 25000,
+        },
+        "passwords": {
+            "sync": False,
+            "browser": "auto",
+            "user_data_dir": None,
+            "profile": "Default",
+        },
+        "report": {"path": "output/run.json"},
+        "logging": {"audit_path": "output/audit.jsonl"},
+    }
+
 
 @dataclass
 class Config:
@@ -30,6 +118,11 @@ class Config:
         if not isinstance(data, dict):
             raise ValueError("config.yaml must contain a mapping at the top level")
         return cls(path=path, data=data)
+
+    @classmethod
+    def defaults(cls, path: str | Path) -> Config:
+        """Return built-in settings anchored to the given directory."""
+        return cls(path=Path(path).expanduser().resolve(), data=default_config_data())
 
     @property
     def base_dir(self) -> Path:

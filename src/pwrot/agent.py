@@ -594,7 +594,7 @@ class Agent:
 
     # -- clean-session verification ---------------------------------------
     def _relogin_enabled(self) -> bool:
-        return bool(self.config.get("verification.relogin", False))
+        return bool(self.config.get("verification.relogin", True))
 
     def _relogin_verify(self, credential: Credential, new_password: str) -> bool:
         """Log in with the new password in a temporary, cookie-free profile."""

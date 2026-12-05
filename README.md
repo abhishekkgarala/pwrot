@@ -101,6 +101,9 @@ file. Add secrets to `.env`, for example:
 GMAIL_APP_PASSWORD=
 ```
 
+`config.yaml` is optional when a CSV is passed on the command line:
+`pwrot run --live --csv PATH` uses the safe built-in defaults.
+
 Then put the settings below in `config.yaml`. A minimal setup:
 
 ```yaml
@@ -144,7 +147,7 @@ browser:
   channel: chrome            # chrome | msedge | null (bundled chromium)
 
 verification:
-  relogin: false             # verify by logging in with the new password
+  relogin: true              # verify by logging in with the new password
   headless: true             # verification uses a separate clean profile
   timeout_seconds: 90
 
@@ -228,8 +231,8 @@ Keep `headless: false`: CAPTCHA and OS prompts need a visible window.
 
 ### Re-login verification
 
-Set `verification.relogin: true` to verify a change by logging in with the new
-password before the row is reported as updated.
+Re-login verification is enabled by default. Set
+`verification.relogin: false` to disable it.
 
 - pwrot launches a separate browser profile in a temporary directory, with no
   cookies or existing session.
@@ -302,6 +305,26 @@ encrypted store directly.
 
 ## Use it
 
+With no `config.yaml`, pass the CSV directly:
+
+```powershell
+# dry run using built-in defaults; re-login verification is enabled
+pwrot run --csv "C:/Users/you/Downloads/Passwords.csv"
+
+# make changes
+pwrot run --live --csv "C:/Users/you/Downloads/Passwords.csv"
+```
+
+Built-in defaults use a visible Chrome browser, keep browser-store sync off,
+enable re-login verification, and write `output/run.json` plus
+`<name>-rotated.csv`. Start with one row when possible:
+
+```powershell
+pwrot run --live --csv "C:/Users/you/Downloads/Passwords.csv" --limit 1
+```
+
+When a `config.yaml` is present, the same commands use it automatically:
+
 ```powershell
 # validate config, CSV, browser, model, Gmail, and detected password stores
 pwrot doctor
@@ -311,9 +334,6 @@ pwrot plan --limit 3
 
 # make a small live run first
 pwrot run --live --limit 1
-
-# render the report with plaintext passwords only when explicitly needed
-pwrot run --live --include-passwords
 ```
 
 Useful flags: `--csv PATH`, `--out PATH`, `--site DOMAIN` (repeatable),
@@ -386,9 +406,10 @@ safe prefix or the origin.
 Statuses: `updated`, `needs human`, `failed`, `skipped`, `dry run`.
 
 A row is marked `updated` only when the site shows a success message or a
-confirmation email arrives. With `verification.relogin: true`, pwrot also signs
-in again with the new password in a clean profile. Only then is the password
-written to the rotated CSV; unverified changes are reported as `needs human`.
+confirmation email arrives. Re-login verification is on by default: pwrot also
+signs in again with the new password in a clean profile. Only then is the
+password written to the rotated CSV; unverified changes are reported as
+`needs human`.
 
 Exit codes: `0` all rows handled, `1` config/CSV/precondition error, `2` at least
 one row needs a human or failed, `130` interrupted.

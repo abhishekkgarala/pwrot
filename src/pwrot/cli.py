@@ -27,8 +27,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "-c",
         "--config",
-        default=os.environ.get("PWROT_CONFIG", "config.yaml"),
-        help="path to config.yaml (default: %(default)s)",
+        default=None,
+        help="path to config.yaml (default: config.yaml when present; "
+        "built-in defaults when --csv is supplied)",
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -94,6 +95,29 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _load_config(args) -> Config:
+    """Load config.yaml, or use built-in defaults when --csv is supplied."""
+    requested = args.config or os.environ.get("PWROT_CONFIG")
+    config_path = Path(requested).expanduser() if requested else Path("config.yaml")
+    if not config_path.is_absolute():
+        config_path = Path.cwd() / config_path
+    config_path = config_path.resolve()
+
+    load_env_file(config_path.parent / ".env")
+    load_env_file(Path.cwd() / ".env")
+
+    if config_path.is_file():
+        return Config.load(config_path)
+    if requested:
+        raise FileNotFoundError(f"Config not found: {config_path}")
+    if args.command in ("run", "plan") and getattr(args, "csv", None):
+        return Config.defaults(config_path)
+    raise FileNotFoundError(
+        f"Config not found: {config_path}\n"
+        "Pass --csv PATH to use built-in defaults, or create config.yaml."
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     for stream in (sys.stdout, sys.stderr):
         try:
@@ -102,12 +126,8 @@ def main(argv: list[str] | None = None) -> int:
             pass
 
     args = build_parser().parse_args(argv)
-    config_path = Path(args.config).expanduser().resolve()
-    load_env_file(config_path.parent / ".env")
-    load_env_file(Path.cwd() / ".env")
-
     try:
-        config = Config.load(config_path)
+        config = _load_config(args)
     except Exception as exc:
         print(f"ERROR: {exc}")
         return 1

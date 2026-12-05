@@ -4,6 +4,10 @@
 
 ### Added
 
+- `config.yaml` is optional when `--csv` is supplied. Built-in safe defaults
+  enable re-login verification, keep browser-store sync off, and write reports
+  under `output/`.
+- One-line usage: `pwrot run --live --csv <file>`.
 - Optional clean-session re-login verification
   (`verification.relogin: true`). pwrot opens a temporary browser profile with
   no cookies, signs in once with the new password, and only then writes the
@@ -12,6 +16,11 @@
 - On a post-change re-login failure, the generated password is preserved in
   `relogin-recovery.json` next to the report while the CSV and browser store
   remain untouched.
+
+### Changed
+
+- Re-login verification is enabled by default. Set
+  `verification.relogin: false` to disable it.
 
 ## 0.3.2 — 2026-12-05
 

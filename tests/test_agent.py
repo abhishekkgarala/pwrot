@@ -82,6 +82,7 @@ def make_config(base: Path) -> Config:
             "gmail": {"enabled": False, "address": ""},
             "llm": {"enabled": False},
             "browser": {},
+            "verification": {"relogin": False},
             "report": {"path": str(base / "run.json")},
             "logging": {"audit_path": str(base / "audit.jsonl")},
         },
@@ -776,6 +777,14 @@ class TestAgentRun(unittest.TestCase):
             results = agent.run()
             self.assertEqual(results[0].status, Status.UPDATED)
             self.assertTrue(store.output_path.exists())
+
+    def test_relogin_is_enabled_when_setting_is_absent(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            config = make_config(base)
+            config.data.pop("verification", None)
+            agent = Agent(config, make_store(base), live=True, log=noop)
+            self.assertTrue(agent._relogin_enabled())
 
     def test_report_is_written(self):
         with tempfile.TemporaryDirectory() as tmp:

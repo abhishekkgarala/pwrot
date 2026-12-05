@@ -51,6 +51,17 @@ class TestConfig(unittest.TestCase):
                 os.environ.pop("PWROT_TEST_A", None)
                 os.environ.pop("PWROT_TEST_B", None)
 
+    def test_builtin_defaults_are_safe(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            config = Config.defaults(base / "config.yaml")
+            self.assertEqual(config.base_dir, base.resolve())
+            self.assertTrue(config.get("verification.relogin"))
+            self.assertFalse(config.get("passwords.sync"))
+            self.assertFalse(config.get("browser.headless"))
+            self.assertIn("*bank*", config.get("safety.skip_domains"))
+            self.assertEqual(config.get("verification.timeout_seconds"), 90)
+
 
 if __name__ == "__main__":
     unittest.main()

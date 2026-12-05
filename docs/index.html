@@ -181,9 +181,9 @@
           <div class="steps">
             <ol>
               <li><span>1</span><div><strong>Install from PyPI</strong><p>Use a virtual environment, install <code>pwrot</code>, and add Chromium.</p></div></li>
-              <li><span>2</span><div><strong>Create configuration</strong><p>Add <code>config.yaml</code> and <code>.env</code> locally. Both are gitignored.</p></div></li>
-              <li><span>3</span><div><strong>Preview the plan</strong><p><code>pwrot plan</code> performs a dry run and reads no secrets beyond the CSV.</p></div></li>
-              <li><span>4</span><div><strong>Rotate one row</strong><p><code>pwrot run --live --limit 1</code>, then inspect the report and screenshots.</p></div></li>
+              <li><span>2</span><div><strong>Configuration is optional</strong><p>Pass the CSV directly to use safe built-in defaults, or add <code>config.yaml</code> and <code>.env</code> locally for advanced settings.</p></div></li>
+              <li><span>3</span><div><strong>Preview the plan</strong><p><code>pwrot run --csv Passwords.csv</code> performs a dry run and reads no secrets beyond the CSV.</p></div></li>
+              <li><span>4</span><div><strong>Rotate one row</strong><p><code>pwrot run --live --csv Passwords.csv --limit 1</code>, then inspect the report.</p></div></li>
             </ol>
           </div>
           <div class="code-stack">
@@ -196,9 +196,8 @@ playwright install chromium</code></pre>
             </div>
             <div class="code-block">
               <div class="code-head"><span>Preview</span><button type="button" data-copy>Copy</button></div>
-              <pre><code>pwrot doctor
-pwrot plan --limit 3
-pwrot run --live --limit 1</code></pre>
+              <pre><code>pwrot run --csv Passwords.csv
+pwrot run --live --csv Passwords.csv --limit 1</code></pre>
             </div>
             <p class="code-note">Windows activation: <code>.\.venv\Scripts\Activate.ps1</code> · Or install with <code>pipx install pwrot</code> · <a href="https://pypi.org/project/pwrot/">PyPI</a> · <a href="https://github.com/abhishekkgarala/pwrot#install-from-source">Source install</a></p>
           </div>
@@ -239,7 +238,7 @@ pwrot run --live --limit 1</code></pre>
           </details>
           <details>
             <summary>Does it verify the new password?</summary>
-            <p>Optionally. With <code>verification.relogin: true</code>, pwrot opens a clean temporary browser profile, signs in once with the new password, and only then updates the rotated CSV or browser store. Failure or an extra OTP step stops at <code>needs human</code>. If the site accepted the change, the new password is preserved in <code>relogin-recovery.json</code> so you do not lose access.</p>
+            <p>Enabled by default. pwrot opens a clean temporary browser profile, signs in once with the new password, and only then updates the rotated CSV or browser store. Set <code>verification.relogin: false</code> to disable it. Failure or an extra OTP step stops at <code>needs human</code>. If the site accepted the change, the new password is preserved in <code>relogin-recovery.json</code> so you do not lose access.</p>
           </details>
           <details>
             <summary>Is it fully unattended?</summary>
