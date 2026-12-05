@@ -34,7 +34,7 @@ class BrowserSession:
         self.headless = headless
         self.slow_mo_ms = slow_mo_ms
         self.timeout_ms = timeout_ms
-        self.profile_dir = profile_dir or Path(".browser-profile")
+        self.profile_dir = Path(profile_dir) if profile_dir else Path(".browser-profile")
         self.channel = channel or None
         self.attach_url = attach_url
         self.executable_path = executable_path

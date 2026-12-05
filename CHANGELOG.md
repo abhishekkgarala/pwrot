@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Optional clean-session re-login verification
+  (`verification.relogin: true`). pwrot opens a temporary browser profile with
+  no cookies, signs in once with the new password, and only then writes the
+  rotated CSV or updates the browser password store. Failed or inconclusive
+  checks stop at `needs human`.
+- On a post-change re-login failure, the generated password is preserved in
+  `relogin-recovery.json` next to the report while the CSV and browser store
+  remain untouched.
+
 ## 0.3.2 — 2026-12-05
 
 ### Added

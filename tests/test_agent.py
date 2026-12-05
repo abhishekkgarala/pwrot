@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from pwrot.agent import Agent, NeedsHuman  # noqa: E402
+from pwrot.browser import BrowserSession  # noqa: E402
 from pwrot.config import Config  # noqa: E402
 from pwrot.csv_store import CsvStore  # noqa: E402
 from pwrot.models import Credential, Status  # noqa: E402
@@ -199,6 +200,7 @@ CHANGE_PAGE = snapshot(
     ],
 )
 SUCCESS = snapshot("Your password has been changed.")
+FAILED_LOGIN = snapshot("Invalid username or password. Try again.")
 REAUTH_PAGE = snapshot(
     "For security, please re-enter your current password.",
     [
@@ -290,6 +292,12 @@ class StubAgent(Agent):
         return True
 
 
+class TestBrowserSessionConfig(unittest.TestCase):
+    def test_profile_dir_accepts_a_string(self):
+        session = BrowserSession(profile_dir="C:/temp/pwrot-profile")
+        self.assertEqual(session.profile_dir, Path("C:/temp/pwrot-profile"))
+
+
 class TestAgentRun(unittest.TestCase):
     def test_dry_run_does_not_touch_the_browser(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -372,6 +380,47 @@ class TestAgentRun(unittest.TestCase):
             agent = Agent(make_config(base), make_store(base), live=True, log=noop)
             page = ScriptedPage([CHANGE_PAGE])
             self.assertFalse(agent._verify(page, credential(), datetime.now(timezone.utc)))
+
+    def test_relogin_check_uses_the_new_password(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            agent = Agent(make_config(base), make_store(base), live=True, log=noop)
+            page = ScriptedPage(
+                [snapshot("Initial page"), LOGIN_PAGE, LOGGED_IN]
+            )
+            self.assertTrue(
+                agent._relogin_check(
+                    page, credential(), "NewPass123!", timeout_ms=2000
+                )
+            )
+            self.assertIn((1, "NewPass123!"), page.filled)
+            self.assertNotIn((1, "old"), page.filled)
+
+    def test_relogin_check_rejects_a_site_without_a_login_boundary(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            agent = Agent(make_config(base), make_store(base), live=True, log=noop)
+            page = ScriptedPage(
+                [snapshot("Initial page"), snapshot("Welcome to example.com")]
+            )
+            self.assertFalse(
+                agent._relogin_check(
+                    page, credential(), "NewPass123!", timeout_ms=2000
+                )
+            )
+
+    def test_relogin_check_rejects_a_failed_login(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            agent = Agent(make_config(base), make_store(base), live=True, log=noop)
+            page = ScriptedPage(
+                [snapshot("Initial page"), LOGIN_PAGE, FAILED_LOGIN]
+            )
+            self.assertFalse(
+                agent._relogin_check(
+                    page, credential(), "NewPass123!", timeout_ms=2000
+                )
+            )
 
     def test_verify_rejects_an_error_page(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -669,6 +718,64 @@ class TestAgentRun(unittest.TestCase):
             results = agent.run()
             self.assertEqual(results[0].status, Status.NEEDS_HUMAN)
             self.assertFalse(store.output_path.exists())
+
+    def test_relogin_success_is_required_before_csv_write(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            store = make_store(base)
+            config = make_config(base)
+            config.data["verification"] = {"relogin": True}
+
+            class ReloginPass(StubAgent):
+                checked_password = ""
+
+                def _relogin_verify(self, credential, new_password):
+                    self.checked_password = new_password
+                    return True
+
+            agent = ReloginPass(config, store, live=True, log=noop, mailbox=FakeMailbox())
+            results = agent.run()
+            self.assertEqual(results[0].status, Status.UPDATED)
+            self.assertTrue(results[0].verified)
+            self.assertEqual(agent.checked_password, results[0].new_password)
+            self.assertIn("re-login verified", results[0].reason)
+            self.assertIn(results[0].new_password, store.output_path.read_text(encoding="utf-8"))
+
+    def test_failed_relogin_needs_human_and_leaves_csv_alone(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            store = make_store(base)
+            config = make_config(base)
+            config.data["verification"] = {"relogin": True}
+
+            class ReloginFail(StubAgent):
+                def _relogin_verify(self, credential, new_password):
+                    return False
+
+            agent = ReloginFail(config, store, live=True, log=noop, mailbox=FakeMailbox())
+            results = agent.run()
+            self.assertEqual(results[0].status, Status.NEEDS_HUMAN)
+            self.assertIn("clean re-login", results[0].reason)
+            self.assertTrue(results[0].new_password)
+            self.assertFalse(store.output_path.exists())
+            recovery = base / "relogin-recovery.json"
+            self.assertTrue(recovery.is_file())
+            payload = json.loads(recovery.read_text(encoding="utf-8"))
+            self.assertEqual(payload["entries"][0]["new_password"], results[0].new_password)
+
+    def test_relogin_is_not_called_when_disabled(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            store = make_store(base)
+
+            class ReloginUnexpected(StubAgent):
+                def _relogin_verify(self, credential, new_password):
+                    raise AssertionError("re-login should be disabled by default")
+
+            agent = ReloginUnexpected(make_config(base), store, live=True, log=noop)
+            results = agent.run()
+            self.assertEqual(results[0].status, Status.UPDATED)
+            self.assertTrue(store.output_path.exists())
 
     def test_report_is_written(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -1,8 +1,12 @@
 from __future__ import annotations
 
 import fnmatch
+import json
 import os
+import shutil
+import tempfile
 import time
+from dataclasses import replace
 from datetime import datetime, timezone
 from urllib.parse import urljoin, urlparse
 
@@ -33,7 +37,7 @@ from .mail import Mailbox, MailError
 from .models import AccountResult, Credential, Status
 from .recipes import RecipeError, RecipeStore, same_origin
 from .report import JsonReport
-from .security import generate_password, redact
+from .security import generate_password, redact, restrict_file
 from .totp import generate_totp, seconds_left
 from .websearch import SearchError, WebSearcher, is_same_site, rank_results
 
@@ -309,11 +313,28 @@ class Agent:
         if not self._verify(page, credential, started):
             raise NeedsHuman("could not confirm the password change (verify manually)")
 
+        if self._relogin_enabled():
+            self.log("  verify new password by re-login in a clean session")
+            if not self._relogin_verify(credential, new_password):
+                result.new_password = new_password
+                self._save_relogin_recovery(
+                    credential,
+                    new_password,
+                    "password change accepted but clean re-login verification failed",
+                )
+                raise NeedsHuman(
+                    "new password could not be verified by a clean re-login"
+                )
+
         result.status = Status.UPDATED
         result.new_password = new_password
         result.verified = True
         result.updated_at = datetime.now()
-        result.reason = "password changed and confirmed"
+        result.reason = (
+            "password changed and confirmed; re-login verified"
+            if self._relogin_enabled()
+            else "password changed and confirmed"
+        )
         self.store.update_password(credential, new_password)
         self.log("  updated and confirmed")
         return result
@@ -355,6 +376,18 @@ class Agent:
                 raise NeedsHuman("browser page was closed during human assistance")
             actions = self._read_recorder(page)
             if self._finish_change(page, credential, new_password, started):
+                if self._relogin_enabled():
+                    self.log("  verify new password by re-login in a clean session")
+                    if not self._relogin_verify(credential, new_password):
+                        result.new_password = new_password
+                        self._save_relogin_recovery(
+                            credential,
+                            new_password,
+                            "human-assisted change accepted but clean re-login verification failed",
+                        )
+                        raise NeedsHuman(
+                            "new password could not be verified by a clean re-login"
+                        )
                 self._record_recipe(
                     credential,
                     reason,
@@ -365,7 +398,11 @@ class Agent:
                 result.new_password = new_password
                 result.verified = True
                 result.updated_at = datetime.now()
-                result.reason = "password changed and confirmed (human-assisted)"
+                result.reason = (
+                    "password changed and confirmed (human-assisted; re-login verified)"
+                    if self._relogin_enabled()
+                    else "password changed and confirmed (human-assisted)"
+                )
                 self.store.update_password(credential, new_password)
                 self.log("  updated and confirmed")
                 return result
@@ -554,6 +591,183 @@ class Agent:
             if not fields["all"] and page.url != before:
                 return True
         return False
+
+    # -- clean-session verification ---------------------------------------
+    def _relogin_enabled(self) -> bool:
+        return bool(self.config.get("verification.relogin", False))
+
+    def _relogin_verify(self, credential: Credential, new_password: str) -> bool:
+        """Log in with the new password in a temporary, cookie-free profile."""
+        timeout_s = int(self.config.get("verification.timeout_seconds", 90) or 90)
+        timeout_ms = max(10_000, timeout_s * 1000)
+        profile_dir = tempfile.mkdtemp(prefix="pwrot-relogin-")
+        session: BrowserSession | None = None
+        try:
+            try:
+                session = self._open_relogin_browser(profile_dir, timeout_ms)
+            except Exception as exc:  # noqa: BLE001 - verification must not crash a run
+                self.log(
+                    f"  re-login verification unavailable: "
+                    f"{type(exc).__name__}: {exc}"
+                )
+                return False
+            try:
+                raw_page = session.new_page()
+            except Exception as exc:  # noqa: BLE001
+                self.log(f"  re-login verification page failed: {type(exc).__name__}")
+                return False
+            page = PageOps(raw_page, screenshot_dir=None, timeout_ms=timeout_ms)
+            try:
+                return self._relogin_check(
+                    page, credential, new_password, timeout_ms
+                )
+            finally:
+                page.close()
+        finally:
+            if session is not None:
+                session.close()
+            self._cleanup_temp_profile(profile_dir)
+
+    def _cleanup_temp_profile(self, profile_dir: str) -> None:
+        for _ in range(3):
+            try:
+                shutil.rmtree(profile_dir)
+                return
+            except FileNotFoundError:
+                return
+            except OSError:
+                time.sleep(0.5)
+        self.log(
+            "  warning: could not remove the temporary re-login profile; "
+            f"remove it manually: {profile_dir}"
+        )
+
+    def _save_relogin_recovery(
+        self, credential: Credential, new_password: str, reason: str
+    ) -> None:
+        """Preserve the new password if the site accepted it but re-login failed.
+
+        The rotated CSV and browser store stay untouched in this case, but
+        losing the generated password could lock the user out. This file is
+        sensitive and uses owner-only permissions on POSIX.
+        """
+        path = self.report_path.parent / "relogin-recovery.json"
+        entries: list[dict] = []
+        try:
+            if path.is_file():
+                payload = json.loads(path.read_text(encoding="utf-8"))
+                if isinstance(payload, dict) and isinstance(payload.get("entries"), list):
+                    entries = [entry for entry in payload["entries"] if isinstance(entry, dict)]
+        except (OSError, ValueError):
+            entries = []
+
+        entry = {
+            "site": credential.site,
+            "url": credential.url,
+            "username": credential.username,
+            "new_password": new_password,
+            "reason": reason,
+            "updated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        }
+        entries = [
+            existing
+            for existing in entries
+            if not (
+                existing.get("site") == entry["site"]
+                and existing.get("username") == entry["username"]
+            )
+        ]
+        entries.append(entry)
+        payload = {"version": 1, "entries": entries}
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = path.with_name(path.name + ".tmp")
+            with tmp.open("w", encoding="utf-8") as handle:
+                restrict_file(tmp)
+                json.dump(payload, handle, indent=2, ensure_ascii=False)
+            os.replace(tmp, path)
+            restrict_file(path)
+            self.log(f"  new password saved for recovery: {path}")
+        except OSError as exc:
+            self.log(f"  warning: could not save the recovery password: {exc}")
+
+    def _open_relogin_browser(
+        self, profile_dir: str, timeout_ms: int
+    ) -> BrowserSession:
+        section = self.config.section("browser")
+        verification = self.config.section("verification")
+        executable = section.get("executable_path")
+        session = BrowserSession(
+            headless=bool(verification.get("headless", True)),
+            slow_mo_ms=0,
+            timeout_ms=timeout_ms,
+            profile_dir=profile_dir,
+            channel=section.get("channel") or None,
+            attach_url=None,
+            screenshot_dir=None,
+            executable_path=self.config.resolve(executable) if executable else None,
+        )
+        return session.__enter__()
+
+    def _relogin_check(
+        self,
+        page: PageOps,
+        credential: Credential,
+        new_password: str,
+        timeout_ms: int,
+    ) -> bool:
+        verify_credential = replace(credential, password=new_password)
+        started = datetime.now(timezone.utc)
+        try:
+            page.goto(credential.url)
+            page.wait_for_load()
+            snapshot = page.wait_for_ready(timeout_ms)
+        except Exception as exc:  # noqa: BLE001
+            self.log(f"  re-login verification could not open the site: {type(exc).__name__}")
+            return False
+
+        if not (snapshot.get("elements") or (snapshot.get("text") or "").strip()):
+            self.log("  re-login verification could not load the site")
+            return False
+        elements = snapshot.get("elements") or []
+        if looks_logged_in(snapshot) is True:
+            self.log("  re-login verification inconclusive: site did not require sign-in")
+            return False
+        if (
+            not find_password_fields(elements)["all"]
+            and find_login_link(elements) is None
+        ):
+            self.log("  re-login verification inconclusive: no sign-in form or link")
+            return False
+
+        try:
+            signed_in = self._login(page, verify_credential, started)
+        except NeedsHuman as exc:
+            self.log(f"  re-login verification blocked: {exc.reason}")
+            return False
+        except Exception as exc:  # noqa: BLE001
+            self.log(f"  re-login verification failed: {type(exc).__name__}: {exc}")
+            return False
+        if not signed_in:
+            self.log("  re-login verification failed: sign-in did not complete")
+            return False
+
+        try:
+            snapshot = page.wait_for_ready(timeout_ms)
+        except Exception:
+            snapshot = page.snapshot()
+        elements = snapshot.get("elements") or []
+        if find_otp_fields(elements):
+            self.log("  re-login verification requires a separate OTP step")
+            return False
+        if find_password_fields(elements)["all"] or is_login_url(page.url):
+            self.log("  re-login verification failed: still at sign-in")
+            return False
+        if looks_logged_in(snapshot) is False:
+            self.log("  re-login verification failed: session does not look signed in")
+            return False
+        self.log("  re-login verified")
+        return True
 
     # -- change password ---------------------------------------------------
     def _open_change_password(

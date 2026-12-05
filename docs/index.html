@@ -157,6 +157,7 @@
             <li>Dry run by default; <code>--live</code> is explicit.</li>
             <li>No CAPTCHA, SMS, TOTP, or OS reauthentication bypass.</li>
             <li>Off-site login, reset, and forgot-password links stop the row.</li>
+            <li>Optional clean-session re-login verification before CSV/store updates.</li>
             <li>JSON reports are masked unless <code>--include-passwords</code> is used.</li>
             <li>Remote LLM endpoints require explicit opt-in.</li>
           </ul>
@@ -235,6 +236,10 @@ pwrot run --live --limit 1</code></pre>
           <details>
             <summary>Does pwrot bypass CAPTCHAs or MFA?</summary>
             <p>No. CAPTCHA, SMS, unknown TOTP, and OS prompts stop the row. With <code>--assist</code>, the browser stays open so you can clear only that blocker; pwrot still owns the new password.</p>
+          </details>
+          <details>
+            <summary>Does it verify the new password?</summary>
+            <p>Optionally. With <code>verification.relogin: true</code>, pwrot opens a clean temporary browser profile, signs in once with the new password, and only then updates the rotated CSV or browser store. Failure or an extra OTP step stops at <code>needs human</code>. If the site accepted the change, the new password is preserved in <code>relogin-recovery.json</code> so you do not lose access.</p>
           </details>
           <details>
             <summary>Is it fully unattended?</summary>

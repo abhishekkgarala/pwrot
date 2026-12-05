@@ -143,6 +143,11 @@ browser:
   profile_dir: ".browser-profile"
   channel: chrome            # chrome | msedge | null (bundled chromium)
 
+verification:
+  relogin: false             # verify by logging in with the new password
+  headless: true             # verification uses a separate clean profile
+  timeout_seconds: 90
+
 passwords:
   sync: false                # opt in to writing the browser password store
   browser: auto
@@ -220,6 +225,28 @@ chrome.exe --remote-debugging-port=9222 --user-data-dir="C:\chrome-pwrot"
 Then set `browser.attach_url: "http://127.0.0.1:9222"`.
 
 Keep `headless: false`: CAPTCHA and OS prompts need a visible window.
+
+### Re-login verification
+
+Set `verification.relogin: true` to verify a change by logging in with the new
+password before the row is reported as updated.
+
+- pwrot launches a separate browser profile in a temporary directory, with no
+  cookies or existing session.
+- It navigates to the original URL and performs one sign-in attempt with the new
+  password.
+- Only after a successful sign-in does it write the rotated CSV or update the
+  browser password store.
+- A failed, blocked, OTP-gated, or inconclusive re-login marks the row
+  `needs human` and leaves the CSV and password store untouched.
+- If the site accepted the change but re-login could not be completed, the new
+  password is preserved in `relogin-recovery.json` next to the report so you do
+  not get locked out. That file is sensitive; move it to a password manager and
+  delete it.
+- The temporary profile is deleted afterwards.
+
+Verification runs headless by default via `verification.headless: true`. It does
+not bypass CAPTCHA or MFA and does not retry repeatedly, reducing lockout risk.
 
 ### Browser password manager sync
 
@@ -359,8 +386,9 @@ safe prefix or the origin.
 Statuses: `updated`, `needs human`, `failed`, `skipped`, `dry run`.
 
 A row is marked `updated` only when the site shows a success message or a
-confirmation email arrives, and the new password is then written to the rotated
-CSV. Unverified changes are reported as `needs human`.
+confirmation email arrives. With `verification.relogin: true`, pwrot also signs
+in again with the new password in a clean profile. Only then is the password
+written to the rotated CSV; unverified changes are reported as `needs human`.
 
 Exit codes: `0` all rows handled, `1` config/CSV/precondition error, `2` at least
 one row needs a human or failed, `130` interrupted.

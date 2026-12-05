@@ -19,6 +19,7 @@ sites/
 # Credential exports and run artifacts
 *.csv
 !tests/fixtures/**/*.csv
+relogin-recovery.json
 *.log
 *.sqlite
 *.db
