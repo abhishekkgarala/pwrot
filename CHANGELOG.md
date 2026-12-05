@@ -1,0 +1,31 @@
+# Changelog
+
+## 0.3.0 — unreleased
+
+### Added
+
+- Opt-in human-assisted mode with a visible console pause and resume.
+- Secret-free per-site navigation hints.
+- Keyless web-search fallback and bounded same-site discovery.
+- Human-assisted and automatic recovery of the change-password page.
+
+### Security
+
+- Learned recipe URLs are reduced to an allowlisted account/security path; all
+  queries, fragments, userinfo, emails, UUIDs and opaque tokens are removed.
+- LLM-bound element text, ARIA, titles and placeholders are sanitized; form
+  values are never read, page text is opt-in, and non-loopback endpoints require
+  explicit approval.
+- Reset, login and forgot-password links are rejected when they leave the
+  account's own site, including redirects and LLM-selected navigation.
+- JSON reports are masked by default. Plaintext reports require
+  `--include-passwords`.
+- Public examples disable browser-store sync, remote LLM use, and off-site
+  navigation by default.
+
+## 0.2.0
+
+- Cross-platform Chromium password-store synchronization.
+- Gmail OTP and reset-link support.
+- Deterministic heuristics with optional local Ollama fallback.
+- CSV rotation reports, audit log, screenshots, and dry-run mode.

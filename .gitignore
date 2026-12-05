@@ -1,0 +1,55 @@
+# Secrets and machine-local state -- never commit these
+.env
+config.yaml
+CONTEXT.md
+HANDOFF.md
+gh_token.txt
+*.token
+secrets/
+output/
+sites/
+.browser-profile/
+.brave-profile/
+*.kdbx
+*.key
+*.pem
+*.p12
+*.pfx
+
+# Credential exports and run artifacts
+*.csv
+!tests/fixtures/**/*.csv
+*.log
+*.sqlite
+*.db
+Login Data
+Login Data-journal
+Local State
+*.png
+!docs/**/*.png
+
+# Reviewer/scratch artifacts
+.review-tmp/
+RELEASE_REVIEW.md
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.venv*/
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.tox/
+.mypy_cache/
+.tools/
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

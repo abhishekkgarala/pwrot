@@ -1,0 +1,166 @@
+from __future__ import annotations
+
+import re
+import time
+from pathlib import Path
+
+from .security import restrict_dir, restrict_file
+
+
+class BrowserError(RuntimeError):
+    """Raised when the browser cannot be started or attached."""
+
+
+class BrowserSession:
+    """Playwright wrapper.
+
+    Two modes:
+      * launch_persistent_context -> a dedicated profile under `.browser-profile`
+      * connect_over_cdp -> attach to a Chrome you already started (keeps logins
+        and the password-manager extension available)
+    """
+
+    def __init__(
+        self,
+        headless: bool = False,
+        slow_mo_ms: int = 0,
+        timeout_ms: int = 30000,
+        profile_dir: Path | None = None,
+        channel: str | None = "chrome",
+        attach_url: str | None = None,
+        screenshot_dir: Path | None = None,
+        executable_path: Path | None = None,
+    ):
+        self.headless = headless
+        self.slow_mo_ms = slow_mo_ms
+        self.timeout_ms = timeout_ms
+        self.profile_dir = profile_dir or Path(".browser-profile")
+        self.channel = channel or None
+        self.attach_url = attach_url
+        self.executable_path = executable_path
+        self.screenshot_dir = screenshot_dir
+        self._pw = None
+        self.context = None
+        self.browser = None
+        self._pages = []
+        self._owns_context = False
+        self.dialogs: list[str] = []
+
+    def __enter__(self) -> BrowserSession:
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError as exc:  # pragma: no cover - dependency error
+            raise BrowserError("Playwright is not installed: pip install playwright") from exc
+
+        self._pw = sync_playwright().start()
+        if self.attach_url:
+            try:
+                self.browser = self._pw.chromium.connect_over_cdp(self.attach_url)
+            except Exception as exc:
+                self._stop()
+                raise BrowserError(
+                    f"Cannot attach to Chrome at {self.attach_url}. Start Chrome with "
+                    "--remote-debugging-port=9222 first."
+                ) from exc
+            contexts = self.browser.contexts
+            self.context = contexts[0] if contexts else self.browser.new_context()
+        else:
+            self.profile_dir.mkdir(parents=True, exist_ok=True)
+            restrict_dir(self.profile_dir)
+            # Prefer an explicit browser executable (Brave/Vivaldi/...), then
+            # the requested channel, then the bundled full Chromium, then
+            # whatever `playwright install chromium` provided (headless shell).
+            candidates: list[tuple[str | None, Path | None]] = []
+            if self.executable_path is not None:
+                candidates.append((None, self.executable_path))
+            if self.channel:
+                candidates.append((self.channel, None))
+            candidates.extend([("chromium", None), (None, None)])
+            last_error: Exception | None = None
+            seen: set[tuple[str | None, str | None]] = set()
+            for channel, executable in candidates:
+                key = (channel, str(executable) if executable else None)
+                if key in seen:
+                    continue
+                seen.add(key)
+                try:
+                    self.context = self._launch(channel, executable)
+                    break
+                except Exception as exc:
+                    last_error = exc
+            if self.context is None:
+                self._stop()
+                raise BrowserError(
+                    f"Could not start a browser ({last_error}). Run `playwright install chromium`."
+                ) from last_error
+            self._owns_context = True
+        self.context.set_default_timeout(self.timeout_ms)
+        return self
+
+    def _launch(self, channel: str | None, executable: Path | None = None):
+        kwargs = {
+            "user_data_dir": str(self.profile_dir),
+            "headless": self.headless,
+            "slow_mo": self.slow_mo_ms or 0,
+            "viewport": {"width": 1440, "height": 900},
+            "args": ["--disable-blink-features=AutomationControlled"],
+        }
+        if executable is not None:
+            kwargs["executable_path"] = str(executable)
+        elif channel:
+            kwargs["channel"] = channel
+        return self._pw.chromium.launch_persistent_context(**kwargs)
+
+    def new_page(self):
+        if self.context is None:
+            raise BrowserError("Browser session is not started")
+        page = self.context.new_page()
+        page.set_default_timeout(self.timeout_ms)
+        page.on("dialog", self._on_dialog)
+        self._pages.append(page)
+        return page
+
+    def _on_dialog(self, dialog) -> None:
+        self.dialogs.append(f"{dialog.type}: {dialog.message}")
+        try:
+            dialog.accept()
+        except Exception:
+            pass
+
+    def screenshot(self, page, label: str) -> Path | None:
+        if self.screenshot_dir is None:
+            return None
+        self.screenshot_dir.mkdir(parents=True, exist_ok=True)
+        safe = re.sub(r"[^A-Za-z0-9._-]+", "_", label)[:80] or "page"
+        path = self.screenshot_dir / f"{safe}-{int(time.time())}.png"
+        try:
+            page.screenshot(path=str(path), full_page=True)
+            restrict_file(path)
+            return path
+        except Exception:
+            return None
+
+    def close(self) -> None:
+        for page in self._pages:
+            try:
+                page.close()
+            except Exception:
+                pass
+        self._pages.clear()
+        if self._owns_context and self.context is not None:
+            try:
+                self.context.close()
+            except Exception:
+                pass
+        self._stop()
+
+    def _stop(self) -> None:
+        if self._pw is not None:
+            try:
+                self._pw.stop()
+            except Exception:
+                pass
+            self._pw = None
+
+    def __exit__(self, *_exc) -> None:
+        self.close()
