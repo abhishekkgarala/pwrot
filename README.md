@@ -57,23 +57,16 @@ the run continues.
 
 ## Install
 
-Install from PyPI:
-
-```bash
-python -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
-python -m pip install -U pip
-pip install pwrot
-playwright install chromium
-```
-
-Or install with `pipx`:
+Install with `pipx`:
 
 ```bash
 pipx install pwrot
 ```
 
 Then run `pwrot` from any directory.
+
+pwrot auto-detects Chrome, Edge, Brave, or Chromium. Install one of those first if
+none is available. No YAML or Python environment setup is required.
 
 ### Install from source
 
@@ -219,7 +212,9 @@ Keep the model local unless you have reviewed what data leaves the machine.
 ### Browser
 
 The default launches a dedicated profile in `.browser-profile/`, so sessions
-persist between runs. To reuse a Chrome you already started:
+persist between runs. pwrot auto-detects Chrome, Edge, Brave, and Chromium; set
+`browser.channel` or `browser.executable_path` only to force a specific browser.
+To reuse a Chrome you already started:
 
 ```powershell
 chrome.exe --remote-debugging-port=9222 --user-data-dir="C:\chrome-pwrot"
@@ -304,6 +299,18 @@ reauthentication gate. The sync does not try to bypass that UI; it updates the
 encrypted store directly.
 
 ## Use it
+
+### Simplest: guided mode
+
+```powershell
+pwrot
+```
+
+The guided flow finds likely password CSVs, shows the account count, explains
+the safety settings, and asks you to type `ROTATE` before changing all accounts.
+No YAML is required.
+
+### Direct commands
 
 With no `config.yaml`, pass the CSV directly:
 

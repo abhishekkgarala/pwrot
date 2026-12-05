@@ -7,6 +7,11 @@
 - `config.yaml` is optional when `--csv` is supplied. Built-in safe defaults
   enable re-login verification, keep browser-store sync off, and write reports
   under `output/`.
+- Zero-argument `pwrot` guided CLI: finds likely password CSVs, shows account
+  counts and safety settings, and requires typing `ROTATE` before changing all
+  accounts.
+- Automatic browser detection for Chrome, Edge, Brave, and Chromium on Windows,
+  macOS, and Linux.
 - One-line usage: `pwrot run --live --csv <file>`.
 - Optional clean-session re-login verification
   (`verification.relogin: true`). pwrot opens a temporary browser profile with

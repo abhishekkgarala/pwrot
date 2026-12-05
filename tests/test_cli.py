@@ -7,6 +7,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
@@ -69,6 +70,72 @@ class TestZeroConfigCli(unittest.TestCase):
                 self._run_plan(base, csv_path, ["-c", str(missing)]),
                 1,
             )
+
+
+class TestGuidedCli(unittest.TestCase):
+    def test_no_arguments_uses_wizard_and_all_accounts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            csv_path = base / "Passwords.csv"
+            csv_path.write_text(
+                "url,username,password\n"
+                "https://example.com/login,me@example.com,old\n",
+                encoding="utf-8",
+            )
+            captured = {}
+
+            def fake_run(args, config):
+                captured["args"] = args
+                captured["config"] = config
+                return 0
+
+            old_cwd = Path.cwd()
+            try:
+                os.chdir(base)
+                with (
+                    patch("pwrot.cli._discover_csvs", return_value=[(csv_path, 1)]),
+                    patch("pwrot.cli._run", fake_run),
+                    patch("builtins.input", return_value="ROTATE"),
+                    contextlib.redirect_stdout(io.StringIO()),
+                ):
+                    self.assertEqual(main([]), 0)
+            finally:
+                os.chdir(old_cwd)
+
+            args = captured["args"]
+            self.assertTrue(args.live)
+            self.assertIsNone(args.limit)
+            self.assertEqual(args.site, [])
+            self.assertEqual(Path(args.csv), csv_path.resolve())
+            self.assertTrue(captured["config"].get("verification.relogin"))
+
+    def test_wizard_cancel_changes_nothing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            csv_path = base / "Passwords.csv"
+            csv_path.write_text(
+                "url,username,password\n"
+                "https://example.com/login,me@example.com,old\n",
+                encoding="utf-8",
+            )
+            old_cwd = Path.cwd()
+            try:
+                os.chdir(base)
+                with (
+                    patch("pwrot.cli._discover_csvs", return_value=[(csv_path, 1)]),
+                    patch(
+                        "pwrot.cli._run",
+                        side_effect=AssertionError("must not run"),
+                    ),
+                    patch("builtins.input", return_value=""),
+                    contextlib.redirect_stdout(io.StringIO()),
+                ):
+                    self.assertEqual(main([]), 0)
+            finally:
+                os.chdir(old_cwd)
+
+    def test_parser_allows_no_subcommand(self):
+        self.assertIsNone(build_parser().parse_args([]).command)
 
 
 if __name__ == "__main__":

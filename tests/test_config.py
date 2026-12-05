@@ -61,6 +61,7 @@ class TestConfig(unittest.TestCase):
             self.assertFalse(config.get("browser.headless"))
             self.assertIn("*bank*", config.get("safety.skip_domains"))
             self.assertEqual(config.get("verification.timeout_seconds"), 90)
+            self.assertIsNone(config.get("browser.channel"))
 
 
 if __name__ == "__main__":

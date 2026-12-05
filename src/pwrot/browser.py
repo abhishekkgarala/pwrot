@@ -1,10 +1,64 @@
 from __future__ import annotations
 
+import os
 import re
+import shutil
+import sys
 import time
 from pathlib import Path
 
 from .security import restrict_dir, restrict_file
+
+
+def detect_browser_executables() -> list[Path]:
+    """Return installed Chromium-family browser executables, most common first."""
+    found: list[Path] = []
+
+    def add(candidate: str | Path | None) -> None:
+        if not candidate:
+            return
+        path = Path(candidate)
+        if path.is_file() and path not in found:
+            found.append(path)
+
+    if sys.platform.startswith("win"):
+        roots = [
+            os.environ.get("PROGRAMFILES"),
+            os.environ.get("PROGRAMFILES(X86)"),
+            os.environ.get("LOCALAPPDATA"),
+        ]
+        relatives = [
+            ("Google/Chrome/Application/chrome.exe", "Chrome"),
+            ("Microsoft/Edge/Application/msedge.exe", "Edge"),
+            ("BraveSoftware/Brave-Browser/Application/brave.exe", "Brave"),
+            ("Chromium/Application/chrome.exe", "Chromium"),
+        ]
+        for root in roots:
+            if not root:
+                continue
+            for relative, _label in relatives:
+                add(Path(root) / relative)
+    elif sys.platform == "darwin":
+        for relative in (
+            "Google Chrome.app/Contents/MacOS/Google Chrome",
+            "Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+            "Brave Browser.app/Contents/MacOS/Brave Browser",
+            "Chromium.app/Contents/MacOS/Chromium",
+        ):
+            add(Path("/Applications") / relative)
+    else:
+        for name in (
+            "google-chrome",
+            "google-chrome-stable",
+            "microsoft-edge",
+            "microsoft-edge-stable",
+            "brave-browser",
+            "brave",
+            "chromium",
+            "chromium-browser",
+        ):
+            add(shutil.which(name))
+    return found
 
 
 class BrowserError(RuntimeError):
@@ -67,14 +121,16 @@ class BrowserSession:
         else:
             self.profile_dir.mkdir(parents=True, exist_ok=True)
             restrict_dir(self.profile_dir)
-            # Prefer an explicit browser executable (Brave/Vivaldi/...), then
-            # the requested channel, then the bundled full Chromium, then
-            # whatever `playwright install chromium` provided (headless shell).
+            # Prefer an explicit browser executable, then the requested
+            # channel, then any installed Chrome/Edge/Brave/Chromium, then the
+            # bundled full Chromium, then Playwright's default install.
             candidates: list[tuple[str | None, Path | None]] = []
             if self.executable_path is not None:
                 candidates.append((None, self.executable_path))
             if self.channel:
                 candidates.append((self.channel, None))
+            candidates.extend((None, path) for path in detect_browser_executables())
+            candidates.extend([("chrome", None), ("msedge", None)])
             candidates.extend([("chromium", None), (None, None)])
             last_error: Exception | None = None
             seen: set[tuple[str | None, str | None]] = set()

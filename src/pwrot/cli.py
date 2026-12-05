@@ -31,7 +31,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="path to config.yaml (default: config.yaml when present; "
         "built-in defaults when --csv is supplied)",
     )
-    sub = parser.add_subparsers(dest="command", required=True)
+    sub = parser.add_subparsers(dest="command", required=False)
 
     for name, help_text in (
         ("run", "rotate the passwords in the CSV"),
@@ -95,8 +95,8 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _load_config(args) -> Config:
-    """Load config.yaml, or use built-in defaults when --csv is supplied."""
+def _load_config(args, allow_defaults: bool = False) -> Config:
+    """Load config.yaml, or use built-in defaults when allowed."""
     requested = args.config or os.environ.get("PWROT_CONFIG")
     config_path = Path(requested).expanduser() if requested else Path("config.yaml")
     if not config_path.is_absolute():
@@ -110,12 +110,138 @@ def _load_config(args) -> Config:
         return Config.load(config_path)
     if requested:
         raise FileNotFoundError(f"Config not found: {config_path}")
-    if args.command in ("run", "plan") and getattr(args, "csv", None):
+    if allow_defaults or (
+        args.command in ("run", "plan") and getattr(args, "csv", None)
+    ):
         return Config.defaults(config_path)
     raise FileNotFoundError(
         f"Config not found: {config_path}\n"
         "Pass --csv PATH to use built-in defaults, or create config.yaml."
     )
+
+
+def _discover_csvs(config: Config) -> list[tuple[Path, int]]:
+    """Find usable password CSVs in the config, current folder and Downloads."""
+    paths: list[Path] = []
+    configured = config.get("csv.path")
+    if configured:
+        paths.append(config.resolve(configured))
+    roots = [Path.cwd(), Path.home() / "Downloads"]
+    for root in roots:
+        if not root.is_dir():
+            continue
+        for candidate in root.iterdir():
+            if candidate.is_file() and candidate.suffix.lower() == ".csv":
+                paths.append(candidate)
+
+    found: list[tuple[Path, int]] = []
+    seen: set[Path] = set()
+    for path in paths:
+        try:
+            resolved = path.expanduser().resolve()
+        except OSError:
+            continue
+        if resolved in seen or resolved.name.lower().endswith("-rotated.csv"):
+            continue
+        seen.add(resolved)
+        try:
+            store = CsvStore(resolved)
+            credentials = store.list_credentials()
+        except (CsvStoreError, OSError):
+            continue
+        if credentials:
+            found.append((resolved, len(credentials)))
+    return found
+
+
+def _wizard(args) -> int:
+    """Run the zero-argument guided flow for end users."""
+    print("")
+    print("pwrot — guided password rotation")
+    print("Use only on accounts you own or are explicitly authorized to manage.")
+    print("")
+
+    config = _load_config(args, allow_defaults=True)
+    candidates = _discover_csvs(config)
+
+    if not candidates:
+        raw = input("Path to your password CSV: ").strip().strip('"')
+        if not raw:
+            print("No CSV selected. Nothing changed.")
+            return 1
+        try:
+            path = Path(raw).expanduser().resolve()
+            store = CsvStore(path)
+            count = len(store.list_credentials())
+        except (CsvStoreError, OSError) as exc:
+            print(f"Could not read that CSV: {exc}")
+            return 1
+        if not count:
+            print("That CSV has no usable url/password rows. Nothing changed.")
+            return 1
+    elif len(candidates) == 1:
+        path, count = candidates[0]
+        print(f"Using CSV: {path}")
+    else:
+        print("Found these password CSVs:")
+        for index, (candidate, rows) in enumerate(candidates[:10], 1):
+            print(f"  {index}. {candidate}  ({rows} accounts)")
+        raw = input("Choose a number or enter a CSV path: ").strip().strip('"')
+        try:
+            choice = int(raw)
+            path, count = candidates[choice - 1]
+        except (ValueError, IndexError):
+            try:
+                path = Path(raw).expanduser().resolve()
+                store = CsvStore(path)
+                count = len(store.list_credentials())
+            except (CsvStoreError, OSError) as exc:
+                print(f"Could not read that CSV: {exc}")
+                return 1
+        if not count:
+            print("That CSV has no usable url/password rows. Nothing changed.")
+            return 1
+
+    store = CsvStore(path)
+    credentials = store.list_credentials()
+    output = store.output_path
+    relogin = bool(config.get("verification.relogin", True))
+    sync = bool(config.get("passwords.sync", False))
+
+    print("")
+    print(f"Accounts:       {len(credentials)}")
+    print(f"Output CSV:     {output}")
+    print(f"Report:         {config.resolve(config.get('report.path', 'output/run.json'))}")
+    print(f"Re-login check: {'on' if relogin else 'off'}")
+    print(f"Browser sync:   {'on' if sync else 'off'}")
+    print("")
+    preview = [credential.site for credential in credentials[:5]]
+    if preview:
+        print("First accounts:")
+        for site in preview:
+            print(f"  - {site}")
+        if len(credentials) > len(preview):
+            print(f"  ... and {len(credentials) - len(preview)} more")
+        print("")
+
+    confirmation = input(
+        f"Type ROTATE to change all {len(credentials)} passwords, or press Enter to cancel: "
+    ).strip()
+    if confirmation != "ROTATE":
+        print("Cancelled. Nothing changed.")
+        return 0
+
+    run_args = argparse.Namespace(
+        csv=str(path),
+        out=None,
+        site=[],
+        limit=None,
+        mask=True,
+        include_passwords=False,
+        live=True,
+        assist=False,
+    )
+    return _run(run_args, config)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -126,6 +252,16 @@ def main(argv: list[str] | None = None) -> int:
             pass
 
     args = build_parser().parse_args(argv)
+    if args.command is None:
+        try:
+            return _wizard(args)
+        except (EOFError, KeyboardInterrupt):
+            print("\nCancelled. Nothing changed.")
+            return 1
+        except (AgentError, CsvStoreError, FileNotFoundError) as exc:
+            print(f"ERROR: {exc}")
+            return 1
+
     try:
         config = _load_config(args)
     except Exception as exc:

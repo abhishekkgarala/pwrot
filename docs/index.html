@@ -180,26 +180,25 @@
         <div class="quickstart-grid">
           <div class="steps">
             <ol>
-              <li><span>1</span><div><strong>Install from PyPI</strong><p>Use a virtual environment, install <code>pwrot</code>, and add Chromium.</p></div></li>
+              <li><span>1</span><div><strong>Install with pipx</strong><p>Install <code>pwrot</code> globally. Chrome, Edge, Brave, or Chromium is detected automatically.</p></div></li>
               <li><span>2</span><div><strong>Configuration is optional</strong><p>Pass the CSV directly to use safe built-in defaults, or add <code>config.yaml</code> and <code>.env</code> locally for advanced settings.</p></div></li>
-              <li><span>3</span><div><strong>Preview the plan</strong><p><code>pwrot run --csv Passwords.csv</code> performs a dry run and reads no secrets beyond the CSV.</p></div></li>
-              <li><span>4</span><div><strong>Rotate one row</strong><p><code>pwrot run --live --csv Passwords.csv --limit 1</code>, then inspect the report.</p></div></li>
+              <li><span>3</span><div><strong>Start the guided flow</strong><p><code>pwrot</code> finds your CSV, shows the account count, and asks for confirmation. Advanced users can pass <code>--csv</code> directly.</p></div></li>
+              <li><span>4</span><div><strong>Confirm and rotate</strong><p>Type <code>ROTATE</code> to change all accounts. Add <code>--limit 1</code> for a single-row trial.</p></div></li>
             </ol>
           </div>
           <div class="code-stack">
             <div class="code-block">
               <div class="code-head"><span>Install</span><button type="button" data-copy>Copy</button></div>
-              <pre><code>python -m venv .venv
-source .venv/bin/activate
-pip install pwrot
-playwright install chromium</code></pre>
+              <pre><code>pipx install pwrot</code></pre>
             </div>
             <div class="code-block">
               <div class="code-head"><span>Preview</span><button type="button" data-copy>Copy</button></div>
-              <pre><code>pwrot run --csv Passwords.csv
-pwrot run --live --csv Passwords.csv --limit 1</code></pre>
+              <pre><code>pwrot
+# or direct:
+pwrot run --csv Passwords.csv
+pwrot run --live --csv Passwords.csv</code></pre>
             </div>
-            <p class="code-note">Windows activation: <code>.\.venv\Scripts\Activate.ps1</code> · Or install with <code>pipx install pwrot</code> · <a href="https://pypi.org/project/pwrot/">PyPI</a> · <a href="https://github.com/abhishekkgarala/pwrot#install-from-source">Source install</a></p>
+            <p class="code-note">Install with <code>pipx</code> · Chrome, Edge, Brave and Chromium are auto-detected · <a href="https://pypi.org/project/pwrot/">PyPI</a> · <a href="https://github.com/abhishekkgarala/pwrot#install-from-source">Source install</a></p>
           </div>
         </div>
       </div>

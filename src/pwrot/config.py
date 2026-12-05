@@ -61,7 +61,7 @@ def default_config_data() -> dict[str, Any]:
             "slow_mo_ms": 50,
             "timeout_ms": 30000,
             "profile_dir": ".browser-profile",
-            "channel": "chrome",
+            "channel": None,
         },
         "verification": {
             "relogin": True,
