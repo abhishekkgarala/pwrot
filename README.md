@@ -14,11 +14,6 @@ instead.
 
 Use it only on accounts you own or are explicitly authorized to manage.
 
-> **Guided-flow status:** the zero-argument `pwrot` wizard, re-login verification
-> by default, and browser auto-detection are on `main` and will ship in the next
-> release. On the currently published `0.3.2`, use the source install below to
-> try this flow now.
-
 ## Safety first
 
 - `--live` is required to change anything. Without it, pwrot performs a dry run.

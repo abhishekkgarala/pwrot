@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.3 — 2026-12-06
 
 ### Added
 
@@ -26,6 +26,9 @@
 
 - Re-login verification is enabled by default. Set
   `verification.relogin: false` to disable it.
+- README rewritten around the guided end-user flow; advanced YAML settings moved
+  to the bottom.
+- macOS 3.12 added to CI and required branch protection.
 
 ## 0.3.2 — 2026-12-05
 

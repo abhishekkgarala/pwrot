@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pwrot"
-version = "0.3.2"
+version = "0.3.3"
 description = "Assisted CSV password-rotation agent: browser login, email OTP/link, verification"
 readme = "README.md"
 requires-python = ">=3.10"
