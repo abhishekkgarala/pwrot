@@ -39,10 +39,10 @@ dev = ["pytest>=8.0", "ruff>=0.6", "build>=1.2"]
 pwrot = "pwrot.cli:main"
 
 [project.urls]
-Homepage = "https://abhishekkgarala.github.io/updatePass27/"
-Repository = "https://github.com/abhishekkgarala/updatePass27"
-Issues = "https://github.com/abhishekkgarala/updatePass27/issues"
-Changelog = "https://github.com/abhishekkgarala/updatePass27/blob/main/CHANGELOG.md"
+Homepage = "https://abhishekkgarala.github.io/pwrot/"
+Repository = "https://github.com/abhishekkgarala/pwrot"
+Issues = "https://github.com/abhishekkgarala/pwrot/issues"
+Changelog = "https://github.com/abhishekkgarala/pwrot/blob/main/CHANGELOG.md"
 
 [tool.setuptools.packages.find]
 where = ["src"]
