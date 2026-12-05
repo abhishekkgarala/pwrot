@@ -1,6 +1,24 @@
 # Changelog
 
-## 0.3.0 — unreleased
+## 0.3.1 — 2026-12-05
+
+### Changed
+
+- PyPI is now the primary installation method: `pip install pwrot` and
+  `pipx install pwrot`.
+- Added PyPI, CI, and MIT badges to the README.
+- Added a separate source-development installation section.
+- Updated repository, website, package metadata, and canonical URLs after the
+  repository rename to `pwrot`.
+- Added a GitHub Pages project site with a dark default theme.
+- Published the independent-review-hardened 0.3.0 code to PyPI.
+
+### Fixed
+
+- Browser-store test now uses the platform-aware password decoder, fixing CI on
+  Linux and macOS. No runtime behavior changed.
+
+## 0.3.0 — 2026-12-05
 
 ### Added
 
