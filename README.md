@@ -430,6 +430,7 @@ python -m build
 
 See `CONTRIBUTING.md` and `SECURITY.md`. Never use a real account while
 developing, and never include real credentials in a test or bug report.
+Release steps and PyPI trusted publishing are documented in `RELEASING.md`.
 
 ## License
 
