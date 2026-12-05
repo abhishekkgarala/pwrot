@@ -1,6 +1,11 @@
 # pwrot — assisted password-rotation agent
 
+[![PyPI](https://img.shields.io/pypi/v/pwrot.svg)](https://pypi.org/project/pwrot/)
+[![CI](https://github.com/abhishekkgarala/pwrot/actions/workflows/ci.yml/badge.svg)](https://github.com/abhishekkgarala/pwrot/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 **Website:** https://abhishekkgarala.github.io/pwrot/
+**PyPI:** https://pypi.org/project/pwrot/
 
 `pwrot` reads a CSV of logins, opens each site in a real browser, signs in, walks
 the change-password flow, optionally fetches an OTP or reset link from Gmail,
@@ -52,28 +57,40 @@ the run continues.
 
 ## Install
 
-```powershell
-git clone <repository-url>
-cd pwrot
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -U pip
-pip install -e .
-playwright install chromium
-```
-
-On macOS or Linux:
+Install from PyPI:
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
+python -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
 python -m pip install -U pip
-pip install -e .
+pip install pwrot
 playwright install chromium
 ```
 
-Or run `./setup.ps1` on Windows, which installs the package and creates the
-virtual environment. Create `config.yaml` and `.env` manually as described below.
+Or install with `pipx`:
+
+```bash
+pipx install pwrot
+```
+
+Then run `pwrot` from any directory.
+
+### Install from source
+
+Use this for development or to run the latest `main`:
+
+```bash
+git clone https://github.com/abhishekkgarala/pwrot.git
+cd pwrot
+python -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\Activate.ps1
+python -m pip install -U pip
+pip install -e ".[dev]"
+playwright install chromium
+```
+
+Or run `./setup.ps1` on Windows from a source checkout. Create `config.yaml`
+and `.env` manually as described below.
 
 ## Configure
 

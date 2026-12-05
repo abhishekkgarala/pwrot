@@ -179,7 +179,7 @@
         <div class="quickstart-grid">
           <div class="steps">
             <ol>
-              <li><span>1</span><div><strong>Clone and install</strong><p>Use a virtual environment and install the package plus Chromium.</p></div></li>
+              <li><span>1</span><div><strong>Install from PyPI</strong><p>Use a virtual environment, install <code>pwrot</code>, and add Chromium.</p></div></li>
               <li><span>2</span><div><strong>Create configuration</strong><p>Add <code>config.yaml</code> and <code>.env</code> locally. Both are gitignored.</p></div></li>
               <li><span>3</span><div><strong>Preview the plan</strong><p><code>pwrot plan</code> performs a dry run and reads no secrets beyond the CSV.</p></div></li>
               <li><span>4</span><div><strong>Rotate one row</strong><p><code>pwrot run --live --limit 1</code>, then inspect the report and screenshots.</p></div></li>
@@ -188,11 +188,9 @@
           <div class="code-stack">
             <div class="code-block">
               <div class="code-head"><span>Install</span><button type="button" data-copy>Copy</button></div>
-              <pre><code>git clone https://github.com/abhishekkgarala/pwrot.git
-cd pwrot
-python -m venv .venv
+              <pre><code>python -m venv .venv
 source .venv/bin/activate
-pip install -e .
+pip install pwrot
 playwright install chromium</code></pre>
             </div>
             <div class="code-block">
@@ -201,7 +199,7 @@ playwright install chromium</code></pre>
 pwrot plan --limit 3
 pwrot run --live --limit 1</code></pre>
             </div>
-            <p class="code-note">Windows activation: <code>.\.venv\Scripts\Activate.ps1</code></p>
+            <p class="code-note">Windows activation: <code>.\.venv\Scripts\Activate.ps1</code> · Or install with <code>pipx install pwrot</code> · <a href="https://pypi.org/project/pwrot/">PyPI</a> · <a href="https://github.com/abhishekkgarala/pwrot#install-from-source">Source install</a></p>
           </div>
         </div>
       </div>
