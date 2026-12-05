@@ -106,7 +106,7 @@ class TestGuidedCli(unittest.TestCase):
             self.assertTrue(args.live)
             self.assertIsNone(args.limit)
             self.assertEqual(args.site, [])
-            self.assertEqual(Path(args.csv), csv_path.resolve())
+            self.assertEqual(Path(args.csv).resolve(), csv_path.resolve())
             self.assertTrue(captured["config"].get("verification.relogin"))
 
     def test_wizard_cancel_changes_nothing(self):
