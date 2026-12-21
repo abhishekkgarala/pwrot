@@ -2,10 +2,17 @@ from __future__ import annotations
 
 import re
 
-_LOGIN_URL = re.compile(r"(login|signin|sign-in|/auth|/session|/sso|/account/login)", re.I)
+_LOGIN_URL = re.compile(
+    r"(login|signin|sign-in|/auth|/session|/sso|/account/login|autentificare|(?<!de)conectare)",
+    re.I,
+)
 _SUBMIT_TEXT = re.compile(
     r"\b(sign in|log in|login|continue|next|submit|save|change password|update password|"
-    r"reset password|confirm|verify|send|done|apply)\b",
+    r"reset password|confirm|verify|send|done|apply|"
+    # Romanian (\w* covers ă/ați endings; ş/ţ cedilla variants included).
+    r"autentificare|conectare|conecteaz[ăa]|intr[ăa]|continu[ăa]|continua[țţ]i|urm[ăa]torul|"
+    r"trimite|trimite[țţ]i|salveaz[ăa]|salva[țţ]i|schimb\w* parola|confirm[ăa]|confirma[țţ]i|"
+    r"aplic[ăa])\b",
     re.I,
 )
 _RESET_TEXT = re.compile(
@@ -14,7 +21,9 @@ _RESET_TEXT = re.compile(
     re.I,
 )
 _FORGOT_TEXT = re.compile(
-    r"(forgot password|forgot your password|reset it|trouble signing in|lost password)", re.I
+    r"(forgot password|forgot your password|reset it|trouble signing in|lost password|"
+    r"uitat parola|parol[ăa] uitat[ăa]|recuper\w* parol)",
+    re.I,
 )
 _OTP_TEXT = re.compile(
     r"(one[- ]time|\botp\b|2fa|two[- ]factor|verification code|security code|passcode|"
@@ -39,17 +48,22 @@ _SMS_TEXT = re.compile(
 _TOTP_TEXT = re.compile(r"(authenticator|authentication app|authy|two[- ]factor app)", re.I)
 _REAUTH_TEXT = re.compile(
     r"(re-?enter (?:your )?(?:current )?password|for security|confirm your identity|"
-    r"verify (?:it'?s|that it'?s) you|enter (?:your )?password to continue)",
+    r"verify (?:it'?s|that it'?s) you|enter (?:your )?password to continue|"
+    r"reintroduce\w* parola|confirm\w* identitatea|pentru (?:securitate|siguran[țţ][ăa]))",
     re.I,
 )
 _SUCCESS_TEXT = re.compile(
     r"(password (?:has been |was )?(?:changed|updated|reset|set)|successfully "
-    r"(?:changed|updated|reset)|your new password|password changed)",
+    r"(?:changed|updated|reset)|your new password|password changed|"
+    r"parola (?:a fost |s-a )?(?:schimbat|modificat|actualizat|resetat)|"
+    r"(?:schimbat|modificat|actualizat)[ăa]? cu succes)",
     re.I,
 )
 _FAILURE_TEXT = re.compile(
     r"(incorrect|invalid|wrong password|does not match|passwords? do not match|too weak|"
-    r"not strong enough|try again|something went wrong|unable to|failed to)",
+    r"not strong enough|try again|something went wrong|unable to|failed to|"
+    r"incorect|gre[șş]it|nu se potrivesc|nu coincid|nu corespund|prea slab|"
+    r"[îi]ncerca[țţ]i din nou|[îi]ncearc[ăa] din nou|este necesar)",
     re.I,
 )
 
@@ -104,11 +118,14 @@ def find_username_field(elements: list[dict]) -> dict | None:
 
 def _password_role(element: dict) -> str:
     hay = _hay(element)
-    if any(word in hay for word in ("confirm", "repeat", "retype", "re-enter", "verify")):
+    if any(word in hay for word in ("confirm", "repeat", "retype", "re-enter", "verify", "repet")):
         return "confirm"
-    if any(word in hay for word in ("current", "old", "existing", "previous")):
+    if any(
+        word in hay
+        for word in ("current", "old", "existing", "previous", "vech", "actual", "curent")
+    ):
         return "old"
-    if "new" in hay:
+    if "new" in hay or "nou" in hay:
         return "new"
     if element.get("autocomplete") == "current-password":
         return "old"
@@ -209,13 +226,17 @@ def find_reset_link(elements: list[dict]) -> dict | None:
         if element.get("disabled") or element.get("tag") not in ("a", "button"):
             continue
         hay = _hay(element)
-        if re.search(r"change password|reset password|update password", hay):
+        if re.search(
+            r"change password|reset password|update password|"
+            r"(?:schimb|modific|actualiz)\w* parol",
+            hay,
+        ):
             return element
     for element in elements:
         if element.get("disabled") or element.get("tag") not in ("a", "button"):
             continue
         hay = _hay(element)
-        if re.search(r"password|security", hay) and not _FORGOT_TEXT.search(hay):
+        if re.search(r"password|security|parol|securitate", hay) and not _FORGOT_TEXT.search(hay):
             return element
     return None
 
@@ -240,7 +261,7 @@ def find_login_link(elements: list[dict]) -> dict | None:
     for element in elements:
         if element.get("disabled") or element.get("tag") not in ("a", "button"):
             continue
-        if re.search(r"\b(sign in|log in|login|signin)\b", _hay(element)):
+        if re.search(r"\b(sign in|log in|login|signin|autentificare|conectare)\b", _hay(element)):
             return element
     return None
 
@@ -306,6 +327,10 @@ def looks_logged_in(snapshot: dict) -> bool | None:
     if is_login_url(snapshot.get("url") or ""):
         return False
     text = (snapshot.get("text") or "").lower()
-    if re.search(r"\b(sign out|log out|logout|my account|profile|dashboard|settings)\b", text):
+    if re.search(
+        r"\b(sign out|log out|logout|my account|profile|dashboard|settings|"
+        r"deconectare|ie[șş]ire|contul meu|profil)\b",
+        text,
+    ):
         return True
     return None

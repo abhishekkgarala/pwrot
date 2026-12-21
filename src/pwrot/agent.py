@@ -90,6 +90,7 @@ _CHANGE_PATHS = (
     "/settings/password",
     "/account/password",
     "/security",
+    "/customer/changepassword",
 )
 
 

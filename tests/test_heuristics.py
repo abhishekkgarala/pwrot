@@ -231,5 +231,89 @@ class TestPageState(unittest.TestCase):
         self.assertIsNone(heuristics.looks_logged_in(snapshot("Welcome")))
 
 
+class TestRomanian(unittest.TestCase):
+    """Romanian-language sites (e.g. nopCommerce in ro-RO)."""
+
+    def test_login_submit(self):
+        elements = [
+            el(0, tag="button", text="Caută"),
+            el(1, tag="button", text="Autentificare"),
+        ]
+        self.assertEqual(heuristics.find_submit(elements)["id"], 1)
+
+    def test_change_submit(self):
+        elements = [
+            el(0, tag="button", text="Înapoi"),
+            el(1, tag="button", text="Schimbați parola"),
+        ]
+        self.assertEqual(heuristics.find_submit(elements)["id"], 1)
+
+    def test_password_roles(self):
+        elements = [
+            el(0, type="password", aria="Parola veche"),
+            el(1, type="password", aria="Parolă nouă"),
+            el(2, type="password", aria="Confirmă parola"),
+        ]
+        fields = heuristics.find_password_fields(elements)
+        self.assertEqual(fields["old"]["id"], 0)
+        self.assertEqual([f["id"] for f in fields["new"]], [1])
+        self.assertEqual([f["id"] for f in fields["confirm"]], [2])
+
+    def test_repeat_new_password_is_confirm(self):
+        elements = [
+            el(0, type="password", aria="Parolă nouă"),
+            el(1, type="password", aria="Repetă parola nouă"),
+        ]
+        fields = heuristics.find_password_fields(elements)
+        self.assertEqual([f["id"] for f in fields["confirm"]], [1])
+
+    def test_reset_link(self):
+        elements = [
+            el(0, tag="a", text="Ai uitat parola?"),
+            el(1, tag="a", text="Schimbă parola"),
+        ]
+        self.assertEqual(heuristics.find_reset_link(elements)["id"], 1)
+
+    def test_generic_password_link_skips_forgot(self):
+        elements = [
+            el(0, tag="a", text="Ai uitat parola?"),
+            el(1, tag="a", text="Parolă și securitate"),
+        ]
+        self.assertEqual(heuristics.find_reset_link(elements)["id"], 1)
+
+    def test_forgot_link(self):
+        elements = [el(0, tag="a", text="Ai uitat parola?")]
+        self.assertEqual(heuristics.find_forgot_link(elements)["id"], 0)
+        recover = [el(0, tag="a", text="Recuperare parolă")]
+        self.assertEqual(heuristics.find_forgot_link(recover)["id"], 0)
+
+    def test_login_link(self):
+        elements = [el(0, tag="a", text="Despre noi"), el(1, tag="a", text="Autentificare")]
+        self.assertEqual(heuristics.find_login_link(elements)["id"], 1)
+
+    def test_reauth_prompt(self):
+        fields = heuristics.find_password_fields([el(0, type="password")])
+        self.assertTrue(
+            heuristics.is_reauth_prompt("Reintroduceți parola pentru a continua", fields)
+        )
+
+    def test_success(self):
+        self.assertTrue(heuristics.page_success("Parola a fost schimbată"))
+        self.assertTrue(heuristics.page_success("Parola a fost modificată cu succes."))
+        self.assertFalse(heuristics.page_success("Schimbați parola"))
+
+    def test_failure(self):
+        self.assertTrue(heuristics.page_failure("Parola veche este incorectă"))
+        self.assertTrue(heuristics.page_failure("Parolele nu se potrivesc"))
+        self.assertTrue(heuristics.page_failure("Parola este necesară."))
+        self.assertIsNone(heuristics.page_failure("Parolă nouă"))
+
+    def test_looks_logged_in(self):
+        self.assertTrue(heuristics.looks_logged_in(snapshot("Contul meu  Deconectare")))
+        self.assertTrue(heuristics.is_login_url("https://x.ro/autentificare"))
+        self.assertTrue(heuristics.is_login_url("https://x.ro/conectare?returnUrl=/"))
+        self.assertFalse(heuristics.is_login_url("https://x.ro/deconectare"))
+
+
 if __name__ == "__main__":
     unittest.main()
