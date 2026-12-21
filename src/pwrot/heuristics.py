@@ -176,7 +176,14 @@ def is_reauth_prompt(text: str, fields: dict) -> bool:
     return bool(_REAUTH_TEXT.search(text or ""))
 
 
-def find_submit(elements: list[dict], prefer: str | None = None) -> dict | None:
+def find_submit(
+    elements: list[dict], prefer: str | None = None, form: int | None = None
+) -> dict | None:
+    """Pick the submit button; `form` is the form index of the field just filled.
+
+    Text scoring knows only a few languages, so on other pages a header search
+    button ties with the real one; the field's own form breaks that tie.
+    """
     candidates: list[tuple[int, dict]] = []
     for element in elements:
         if element.get("disabled"):
@@ -193,6 +200,8 @@ def find_submit(elements: list[dict], prefer: str | None = None) -> dict | None:
             score += 4
         if prefer and re.search(prefer, hay, re.I):
             score += 6
+        if form is not None and element.get("form") == form:
+            score += 8
         if re.search(r"google|apple|facebook|microsoft|github|\bsso\b|continue with|sign in with", hay):
             score -= 12
         if "cancel" in hay or "back" in hay:

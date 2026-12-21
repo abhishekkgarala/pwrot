@@ -25,6 +25,7 @@ _SNAPSHOT_JS = r"""
   const nodes = [...document.querySelectorAll(
     'input, button, select, textarea, a, [role="button"], [contenteditable="true"]'
   )].filter(visible).slice(0, 250);
+  const forms = [...document.forms];
   const elements = nodes.map((el, index) => {
     el.setAttribute('data-pwrot-id', String(index));
     let text = (el.innerText || '').trim();
@@ -47,6 +48,7 @@ _SNAPSHOT_JS = r"""
       href: el.getAttribute('href') || '',
       maxlength: Number(el.getAttribute('maxlength') || 0),
       disabled: Boolean(el.disabled),
+      form: el.form ? forms.indexOf(el.form) : null,
     };
   });
   return {

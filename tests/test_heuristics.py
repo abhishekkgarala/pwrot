@@ -24,6 +24,7 @@ def el(
     href: str = "",
     maxlength: int = 0,
     disabled: bool = False,
+    form: int | None = None,
 ) -> dict:
     return {
         "id": element_id,
@@ -39,6 +40,7 @@ def el(
         "href": href,
         "maxlength": maxlength,
         "disabled": disabled,
+        "form": form,
     }
 
 
@@ -78,6 +80,23 @@ class TestLoginFields(unittest.TestCase):
             el(1, tag="button", type="submit", text="Sign in"),
         ]
         self.assertEqual(heuristics.find_submit(elements)["id"], 1)
+
+    def test_submit_in_field_form_beats_earlier_page_button(self):
+        # Non-English login page: the header search button and the login
+        # button tie on text, so the form of the filled field must decide.
+        elements = [
+            el(0, tag="button", type="submit", text="Căutare", form=0),
+            el(1, type="password", name="Password", form=1),
+            el(2, tag="button", type="submit", text="Intrare", form=1),
+        ]
+        self.assertEqual(heuristics.find_submit(elements, form=1)["id"], 2)
+
+    def test_submit_without_form_hint_keeps_page_order(self):
+        elements = [
+            el(0, tag="button", type="submit", text="Căutare", form=0),
+            el(2, tag="button", type="submit", text="Intrare", form=1),
+        ]
+        self.assertEqual(heuristics.find_submit(elements)["id"], 0)
 
     def test_login_link(self):
         elements = [el(0, tag="a", text="Sign in", href="/login")]

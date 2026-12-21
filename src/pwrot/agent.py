@@ -551,8 +551,11 @@ class Agent:
             snapshot = page.snapshot()
             self._guard_blocker(snapshot, credential)
             elements = snapshot.get("elements") or []
+            anchor = password_fields["all"][0] if password_fields["all"] else username
             submit = find_submit(
-                elements, prefer=r"sign in|log in|login|continue|next|submit"
+                elements,
+                prefer=r"sign in|log in|login|continue|next|submit",
+                form=anchor.get("form"),
             )
             if submit is not None and not submit.get("disabled"):
                 self._click(page, submit["id"])
@@ -1164,7 +1167,9 @@ class Agent:
                 else:
                     page.fill_id(otp_fields[0]["id"], code)
                 submit = find_submit(
-                    elements, prefer=r"verify|confirm|submit|continue|next|reset"
+                    elements,
+                    prefer=r"verify|confirm|submit|continue|next|reset",
+                    form=otp_fields[0].get("form"),
                 )
                 if submit is not None:
                     self._click(page, submit["id"])
@@ -1185,7 +1190,9 @@ class Agent:
                     snapshot = page.snapshot()
                     elements = snapshot.get("elements") or []
                     submit = find_submit(
-                        elements, prefer=r"continue|confirm|verify|next|submit|unlock"
+                        elements,
+                        prefer=r"continue|confirm|verify|next|submit|unlock",
+                        form=fields["all"][0].get("form"),
                     )
                     if submit is not None:
                         self._click(page, submit["id"])
@@ -1207,7 +1214,9 @@ class Agent:
                 snapshot = page.snapshot()
                 elements = snapshot.get("elements") or []
                 submit = find_submit(
-                    elements, prefer=r"change|update|save|reset|submit|confirm"
+                    elements,
+                    prefer=r"change|update|save|reset|submit|confirm",
+                    form=fields["all"][0].get("form"),
                 )
                 if submit is not None:
                     self._click(page, submit["id"])
@@ -1284,7 +1293,9 @@ class Agent:
         page.fill_id(username["id"], credential.username)
         page.wait(1)
         elements = page.snapshot().get("elements") or []
-        submit = find_submit(elements, prefer=r"send|reset|continue|submit|next")
+        submit = find_submit(
+            elements, prefer=r"send|reset|continue|submit|next", form=username.get("form")
+        )
         if submit is not None:
             self._click(page, submit["id"])
         else:
