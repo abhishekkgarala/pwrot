@@ -61,6 +61,34 @@ def detect_browser_executables() -> list[Path]:
     return found
 
 
+# One sync Playwright per process: the re-login check opens a second
+# BrowserSession while the main one is still open, and a nested
+# sync_playwright().start() fails ("Sync API inside the asyncio loop").
+_shared_playwright = None
+_shared_refs = 0
+
+
+def _acquire_playwright():
+    global _shared_playwright, _shared_refs
+    if _shared_playwright is None:
+        from playwright.sync_api import sync_playwright
+
+        _shared_playwright = sync_playwright().start()
+    _shared_refs += 1
+    return _shared_playwright
+
+
+def _release_playwright() -> None:
+    global _shared_playwright, _shared_refs
+    _shared_refs = max(0, _shared_refs - 1)
+    if _shared_refs == 0 and _shared_playwright is not None:
+        playwright, _shared_playwright = _shared_playwright, None
+        try:
+            playwright.stop()
+        except Exception:
+            pass
+
+
 class BrowserError(RuntimeError):
     """Raised when the browser cannot be started or attached."""
 
@@ -102,11 +130,11 @@ class BrowserSession:
 
     def __enter__(self) -> BrowserSession:
         try:
-            from playwright.sync_api import sync_playwright
+            import playwright.sync_api  # noqa: F401
         except ImportError as exc:  # pragma: no cover - dependency error
             raise BrowserError("Playwright is not installed: pip install playwright") from exc
 
-        self._pw = sync_playwright().start()
+        self._pw = _acquire_playwright()
         if self.attach_url:
             try:
                 self.browser = self._pw.chromium.connect_over_cdp(self.attach_url)
@@ -212,11 +240,8 @@ class BrowserSession:
 
     def _stop(self) -> None:
         if self._pw is not None:
-            try:
-                self._pw.stop()
-            except Exception:
-                pass
             self._pw = None
+            _release_playwright()
 
     def __exit__(self, *_exc) -> None:
         self.close()
