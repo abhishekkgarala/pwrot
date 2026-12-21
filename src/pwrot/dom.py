@@ -124,6 +124,10 @@ _RECORDER_JS = r"""
 """
 
 
+# "Reject all" / "necessary only" buttons of cookie-consent banners.
+CONSENT_REJECT_SELECTORS = ("#onetrust-reject-all-handler",)  # OneTrust
+
+
 def _safe_name(value: str) -> str:
     return re.sub(r"[^A-Za-z0-9._-]+", "_", value)[:80] or "page"
 
@@ -234,7 +238,24 @@ class PageOps:
     def _locator(self, element_id: int):
         return self.page.locator(f'[data-pwrot-id="{element_id}"]').first
 
+    def dismiss_consent(self) -> bool:
+        """Close a cookie-consent banner with its reject / necessary-only button.
+
+        Banners such as OneTrust overlay the page and intercept clicks on the
+        login form, so every click first clears one if it is showing.
+        """
+        for selector in CONSENT_REJECT_SELECTORS:
+            try:
+                locator = self.page.locator(selector).first
+                if locator.count() and locator.is_visible():
+                    locator.click(timeout=3000)
+                    return True
+            except Exception:
+                continue
+        return False
+
     def click_id(self, element_id: int) -> None:
+        self.dismiss_consent()
         locator = self._locator(element_id)
         locator.click(timeout=self.timeout_ms)
 
@@ -243,6 +264,7 @@ class PageOps:
         try:
             locator.fill(value, timeout=self.timeout_ms)
         except Exception:
+            self.dismiss_consent()
             locator.click(timeout=self.timeout_ms)
             self.page.keyboard.type(value, delay=10)
 
